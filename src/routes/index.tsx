@@ -1,23 +1,70 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Flame, Clock, ChevronLeft, BookOpen, FileText, Sparkles, CheckCircle2, Circle } from "lucide-react";
+import { useTasks } from "@/lib/store";
+import { GRADES, SAMPLE_STUDENT } from "@/lib/sample-data";
+import { Progress, SampleBadge } from "@/components/app/ui";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({ meta: [{ title: "الرئيسية | وسيلة الاجتهاد" }, { name: "description", content: "لوحة الطالب: التقدم اليومي والمهام الدراسية القادمة" }, { property: "og:title", content: "الرئيسية | وسيلة الاجتهاد" }, { property: "og:description", content: "لوحة الطالب: التقدم اليومي والمهام الدراسية القادمة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  component: Home,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Home() {
+  const { tasks, toggle } = useTasks();
+  const done = tasks.filter((t) => t.done).length;
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const grade = GRADES.find((g) => g.id === SAMPLE_STUDENT.grade);
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-3xl bg-hero p-5 text-primary-foreground shadow-elevated">
+        <div className="absolute -left-10 -top-10 size-40 rounded-full bg-secondary/30 blur-2xl" />
+        <div className="relative flex items-center gap-4">
+          <div className="grid size-14 place-items-center rounded-2xl bg-primary-foreground/15 font-display text-xl font-bold">ط</div>
+          <div className="flex-1">
+            <p className="text-sm opacity-80">أهلاً بعودتك 👋</p>
+            <h1 className="text-xl font-bold">{SAMPLE_STUDENT.name}</h1>
+            <p className="text-xs opacity-80">{grade?.name} · {SAMPLE_STUDENT.school}</p>
+          </div>
+          <div className="flex flex-col items-center rounded-2xl bg-primary-foreground/15 px-3 py-2">
+            <Flame className="size-5 text-warning" /><span className="text-sm font-bold">{SAMPLE_STUDENT.streak}</span><span className="text-[10px] opacity-80">أيام</span>
+          </div>
+        </div>
+        <div className="relative mt-5 rounded-2xl bg-primary-foreground/10 p-4">
+          <div className="mb-2 flex justify-between text-sm"><span>تقدم اليوم</span><span className="font-bold">{pct}%</span></div>
+          <Progress value={pct} className="bg-primary-foreground/20" />
+          <p className="mt-2 text-xs opacity-80">أنجزت {done} من {tasks.length} مهام</p>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-3 gap-3">
+        {[{ to: "/curriculum", label: "المناهج", icon: BookOpen }, { to: "/exams", label: "الاختبارات", icon: FileText }, { to: "/assistant", label: "المساعد", icon: Sparkles }].map(({ to, label, icon: I }) => (
+          <Link key={to} to={to} className="card-surface flex flex-col items-center gap-2 p-4 transition-transform hover:-translate-y-0.5">
+            <span className="grid size-11 place-items-center rounded-2xl bg-accent text-accent-foreground"><I className="size-5" /></span>
+            <span className="text-sm font-medium">{label}</span>
+          </Link>
+        ))}
+      </section>
+
+      <section className="card-surface p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-bold">المهام القادمة <SampleBadge /></h2>
+          <Link to="/planner" className="flex items-center text-sm font-medium text-secondary">الكل <ChevronLeft className="size-4" /></Link>
+        </div>
+        <ul className="divide-y divide-border">
+          {tasks.slice(0, 4).map((t) => (
+            <li key={t.id} className="flex items-center gap-3 py-3">
+              <button onClick={() => toggle(t.id)} aria-label="تبديل الحالة">
+                {t.done ? <CheckCircle2 className="size-6 text-success" /> : <Circle className="size-6 text-muted-foreground" />}
+              </button>
+              <div className="flex-1">
+                <p className={t.done ? "text-sm font-medium text-muted-foreground line-through" : "text-sm font-medium"}>{t.title}</p>
+                <p className="text-xs text-muted-foreground">{t.subject}</p>
+              </div>
+              <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="size-3.5" />{t.time}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
