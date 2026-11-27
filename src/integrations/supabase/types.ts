@@ -14,16 +14,782 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      educational_pdfs: {
+        Row: {
+          created_at: string
+          file_size_bytes: number | null
+          id: string
+          lesson_id: string | null
+          storage_bucket: string
+          storage_path: string
+          title_ar: string
+          unit_id: string | null
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          file_size_bytes?: number | null
+          id?: string
+          lesson_id?: string | null
+          storage_bucket?: string
+          storage_path: string
+          title_ar: string
+          unit_id?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          file_size_bytes?: number | null
+          id?: string
+          lesson_id?: string | null
+          storage_bucket?: string
+          storage_path?: string
+          title_ar?: string
+          unit_id?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "educational_pdfs_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "educational_pdfs_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_attempt_answers: {
+        Row: {
+          answered_at: string
+          attempt_id: string
+          created_at: string
+          earned_points: number
+          id: string
+          is_correct: boolean | null
+          question_id: string
+          user_answer: string | null
+        }
+        Insert: {
+          answered_at?: string
+          attempt_id: string
+          created_at?: string
+          earned_points?: number
+          id?: string
+          is_correct?: boolean | null
+          question_id: string
+          user_answer?: string | null
+        }
+        Update: {
+          answered_at?: string
+          attempt_id?: string
+          created_at?: string
+          earned_points?: number
+          id?: string
+          is_correct?: boolean | null
+          question_id?: string
+          user_answer?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_attempt_answers_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "exam_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_attempt_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "exam_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_attempts: {
+        Row: {
+          answered_count: number
+          client_updated_at: string | null
+          created_at: string
+          exam_id: string
+          id: string
+          local_id: string | null
+          max_score: number
+          score: number
+          submitted_at: string | null
+          sync_status: string
+          total_questions: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answered_count?: number
+          client_updated_at?: string | null
+          created_at?: string
+          exam_id: string
+          id?: string
+          local_id?: string | null
+          max_score?: number
+          score?: number
+          submitted_at?: string | null
+          sync_status?: string
+          total_questions?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answered_count?: number
+          client_updated_at?: string | null
+          created_at?: string
+          exam_id?: string
+          id?: string
+          local_id?: string | null
+          max_score?: number
+          score?: number
+          submitted_at?: string | null
+          sync_status?: string
+          total_questions?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_attempts_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_questions: {
+        Row: {
+          correct_answer: string
+          created_at: string
+          exam_id: string
+          explanation: string | null
+          id: string
+          model_solution: string | null
+          options: Json | null
+          points: number
+          question_order: number
+          question_text: string
+          question_type: string
+          updated_at: string
+        }
+        Insert: {
+          correct_answer: string
+          created_at?: string
+          exam_id: string
+          explanation?: string | null
+          id?: string
+          model_solution?: string | null
+          options?: Json | null
+          points?: number
+          question_order?: number
+          question_text: string
+          question_type?: string
+          updated_at?: string
+        }
+        Update: {
+          correct_answer?: string
+          created_at?: string
+          exam_id?: string
+          explanation?: string | null
+          id?: string
+          model_solution?: string | null
+          options?: Json | null
+          points?: number
+          question_order?: number
+          question_text?: string
+          question_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_questions_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exams: {
+        Row: {
+          created_at: string
+          duration_minutes: number | null
+          exam_year: number
+          grade_id: string
+          id: string
+          is_published: boolean
+          pdf_storage_path: string | null
+          subject_id: string
+          title_ar: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          duration_minutes?: number | null
+          exam_year: number
+          grade_id: string
+          id?: string
+          is_published?: boolean
+          pdf_storage_path?: string | null
+          subject_id: string
+          title_ar: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          duration_minutes?: number | null
+          exam_year?: number
+          grade_id?: string
+          id?: string
+          is_published?: boolean
+          pdf_storage_path?: string | null
+          subject_id?: string
+          title_ar?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exams_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exams_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      grades: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          name_ar: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          name_ar: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          name_ar?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      lesson_progress: {
+        Row: {
+          client_updated_at: string | null
+          completed_at: string | null
+          completion_percentage: number
+          created_at: string
+          id: string
+          is_completed: boolean
+          lesson_id: string
+          local_id: string | null
+          sync_status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_updated_at?: string | null
+          completed_at?: string | null
+          completion_percentage?: number
+          created_at?: string
+          id?: string
+          is_completed?: boolean
+          lesson_id: string
+          local_id?: string | null
+          sync_status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_updated_at?: string | null
+          completed_at?: string | null
+          completion_percentage?: number
+          created_at?: string
+          id?: string
+          is_completed?: boolean
+          lesson_id?: string
+          local_id?: string | null
+          sync_status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_progress_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lessons: {
+        Row: {
+          created_at: string
+          estimated_minutes: number
+          id: string
+          is_published: boolean
+          lesson_order: number
+          summary_ar: string | null
+          title_ar: string
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          estimated_minutes?: number
+          id?: string
+          is_published?: boolean
+          lesson_order?: number
+          summary_ar?: string | null
+          title_ar: string
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          estimated_minutes?: number
+          id?: string
+          is_published?: boolean
+          lesson_order?: number
+          summary_ar?: string | null
+          title_ar?: string
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lessons_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string
+          grade_id: string | null
+          id: string
+          preferences: Json
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name: string
+          grade_id?: string | null
+          id: string
+          preferences?: Json
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          grade_id?: string | null
+          id?: string
+          preferences?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schedule_adjustments: {
+        Row: {
+          adjusted_at: string
+          created_at: string
+          id: string
+          new_date: string
+          previous_date: string
+          reason: string | null
+          source: string
+          task_id: string
+          user_id: string
+        }
+        Insert: {
+          adjusted_at?: string
+          created_at?: string
+          id?: string
+          new_date: string
+          previous_date: string
+          reason?: string | null
+          source?: string
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          adjusted_at?: string
+          created_at?: string
+          id?: string
+          new_date?: string
+          previous_date?: string
+          reason?: string | null
+          source?: string
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedule_adjustments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "study_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_adjustments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_logs: {
+        Row: {
+          client_updated_at: string | null
+          created_at: string
+          duration_minutes: number
+          id: string
+          lesson_id: string | null
+          local_id: string | null
+          notes: string | null
+          study_date: string
+          sync_status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_updated_at?: string | null
+          created_at?: string
+          duration_minutes: number
+          id?: string
+          lesson_id?: string | null
+          local_id?: string | null
+          notes?: string | null
+          study_date?: string
+          sync_status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_updated_at?: string | null
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          lesson_id?: string | null
+          local_id?: string | null
+          notes?: string | null
+          study_date?: string
+          sync_status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_logs_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_plans: {
+        Row: {
+          client_updated_at: string | null
+          created_at: string
+          end_date: string
+          id: string
+          local_id: string | null
+          start_date: string
+          status: string
+          sync_status: string
+          title_ar: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_updated_at?: string | null
+          created_at?: string
+          end_date: string
+          id?: string
+          local_id?: string | null
+          start_date: string
+          status?: string
+          sync_status?: string
+          title_ar: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_updated_at?: string | null
+          created_at?: string
+          end_date?: string
+          id?: string
+          local_id?: string | null
+          start_date?: string
+          status?: string
+          sync_status?: string
+          title_ar?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_plans_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_tasks: {
+        Row: {
+          client_updated_at: string | null
+          completed_at: string | null
+          created_at: string
+          estimated_minutes: number
+          id: string
+          is_completed: boolean
+          lesson_id: string | null
+          local_id: string | null
+          plan_id: string
+          scheduled_date: string
+          sync_status: string
+          title_ar: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_updated_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          estimated_minutes?: number
+          id?: string
+          is_completed?: boolean
+          lesson_id?: string | null
+          local_id?: string | null
+          plan_id: string
+          scheduled_date: string
+          sync_status?: string
+          title_ar: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_updated_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          estimated_minutes?: number
+          id?: string
+          is_completed?: boolean
+          lesson_id?: string | null
+          local_id?: string | null
+          plan_id?: string
+          scheduled_date?: string
+          sync_status?: string
+          title_ar?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_tasks_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_tasks_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "study_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "study_tasks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subjects: {
+        Row: {
+          created_at: string
+          grade_id: string
+          id: string
+          slug: string | null
+          sort_order: number
+          title_ar: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          grade_id: string
+          id?: string
+          slug?: string | null
+          sort_order?: number
+          title_ar: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          grade_id?: string
+          id?: string
+          slug?: string | null
+          sort_order?: number
+          title_ar?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subjects_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      units: {
+        Row: {
+          created_at: string
+          id: string
+          subject_id: string
+          title_ar: string
+          unit_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          subject_id: string
+          title_ar: string
+          unit_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          subject_id?: string
+          title_ar?: string
+          unit_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "units_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "student"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +916,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "student"],
+    },
   },
 } as const
