@@ -1,48 +1,63 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Download, CheckCircle2, Loader2 } from "lucide-react";
-import { GRADES, SUBJECTS, type GradeId } from "@/lib/sample-data";
-import { useDownloads } from "@/lib/store";
-import { Chip, PageHeader, Progress, SampleBadge } from "@/components/app/ui";
+import { ChevronLeft, Loader2 } from "lucide-react";
+import { Chip, PageHeader } from "@/components/app/ui";
 import { SubjectIcon } from "@/components/app/subject-icon";
+import { ExamRow } from "@/components/app/exam-row";
+import { PdfViewer } from "@/components/app/pdf-viewer";
+import { examsQuery, gradesQuery, ICON_BY_SLUG, subjectsQuery } from "@/lib/content";
 
 export const Route = createFileRoute("/curriculum")({
-  head: () => ({ meta: [{ title: "المناهج | وسيلة الاجتهاد" }, { name: "description", content: "مناهج المرحلة الثانوية اليمنية للصفوف الأول والثاني والثالث" }, { property: "og:title", content: "المناهج | وسيلة الاجتهاد" }, { property: "og:description", content: "مناهج المرحلة الثانوية اليمنية للصفوف الأول والثاني والثالث" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "المناهج | وسيلة الاجتهاد" }, { name: "description", content: "مواد المرحلة الثانوية اليمنية وملفاتها" }, { property: "og:title", content: "المناهج | وسيلة الاجتهاد" }, { property: "og:description", content: "مواد المرحلة الثانوية اليمنية وملفاتها" }] }),
   component: Curriculum,
 });
 
 function Curriculum() {
-  const [grade, setGrade] = useState<GradeId>("12");
-  const { status, start } = useDownloads();
-  const g = GRADES.find((x) => x.id === grade)!;
+  const grades = useQuery(gradesQuery);
+  const subjects = useQuery(subjectsQuery);
+  const exams = useQuery(examsQuery);
+  const [grade, setGrade] = useState("secondary-3");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ title: string; id: string } | null>(null);
+  const g = grades.data?.find((x) => x.code === grade);
+  const subs = (subjects.data ?? []).filter((s) => s.grade_id === g?.id);
+  const files = (exams.data ?? []).filter((e) => e.subject_id === selected);
+  const cur = subs.find((s) => s.id === selected);
+
   return (
     <div>
-      <PageHeader title="المناهج" subtitle="اختر الصف لاستعراض المواد" action={<SampleBadge />} />
+      <PageHeader title="المناهج" subtitle="اختر الصف ثم المادة لعرض ملفاتها" />
       <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1">
-        {GRADES.map((x) => <Chip key={x.id} active={x.id === grade} onClick={() => setGrade(x.id)}>{x.name}</Chip>)}
+        {grades.data?.map((x) => <Chip key={x.id} active={x.code === grade} onClick={() => { setGrade(x.code); setSelected(null); }}>{x.name_ar}</Chip>)}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {SUBJECTS.map((s) => {
-          const id = `${s.id}-${grade}`;
-          const d = status(id);
-          return (
-            <div key={id} className="card-surface flex items-center gap-3 p-4">
-              <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><SubjectIcon name={s.icon} className="size-6" /></span>
-              <div className="min-w-0 flex-1">
-                <p className="font-bold">{s.name}</p>
-                <p className="text-xs text-muted-foreground">{g.name} · المحتوى سيُضاف لاحقاً</p>
-                {d && d.progress < 100 && <Progress value={d.progress} className="mt-2" />}
-              </div>
-              {!d && (
-                <button onClick={() => start(id, `${s.name} — ${g.short}`)} aria-label="تنزيل للعمل دون اتصال"
-                  className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-soft"><Download className="size-4" /></button>
-              )}
-              {d && d.progress < 100 && <span className="flex items-center gap-1 text-xs text-secondary"><Loader2 className="size-4 animate-spin" />{d.progress}%</span>}
-              {d && d.progress >= 100 && <span className="flex items-center gap-1 text-xs font-medium text-success"><CheckCircle2 className="size-4" />متاح دون اتصال</span>}
-            </div>
-          );
-        })}
-      </div>
+      {(subjects.isLoading || grades.isLoading) && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />جارٍ التحميل…</p>}
+      {cur ? (
+        <div>
+          <button onClick={() => setSelected(null)} className="mb-3 text-sm font-medium text-secondary">→ كل المواد</button>
+          <h2 className="mb-3 text-lg font-bold">{cur.title_ar} <span className="text-sm font-normal text-muted-foreground">({files.length} ملف)</span></h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {files.map((e) => <ExamRow key={e.id} e={e} onRead={() => setOpen({ title: e.title_ar, id: e.pdf_storage_path ?? "" })} />)}
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {subs.map((s) => {
+            const n = (exams.data ?? []).filter((e) => e.subject_id === s.id).length;
+            return (
+              <button key={s.id} onClick={() => setSelected(s.id)} className="card-surface flex items-center gap-3 p-4 text-right">
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-accent-foreground"><SubjectIcon name={ICON_BY_SLUG[s.slug ?? ""] ?? "BookOpen"} className="size-6" /></span>
+                <div className="min-w-0 flex-1"><p className="font-bold">{s.title_ar}</p><p className="text-xs text-muted-foreground">{n} ملف PDF</p></div>
+                <ChevronLeft className="size-5 shrink-0 text-muted-foreground" />
+              </button>
+            );
+          })}
+          {!subjects.isLoading && subs.length === 0 && (
+            <p className="text-sm text-muted-foreground">لم تُضف مواد هذا الصف بعد. <Link to="/exams" className="text-secondary">تصفح الاختبارات</Link></p>
+          )}
+        </div>
+      )}
+      <PdfViewer file={open} onClose={() => setOpen(null)} />
     </div>
   );
 }
