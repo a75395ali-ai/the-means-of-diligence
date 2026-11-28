@@ -8,6 +8,20 @@
       "when": 1795776722333,
       "tag": "0000_education_platform_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795844564880,
+      "tag": "0001_textbook_catalog_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795844657471,
+      "tag": "0002_public_exam_question_projection",
+      "breakpoints": true
     }
   ]
 }

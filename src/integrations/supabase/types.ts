@@ -16,36 +16,54 @@ export type Database = {
     Tables: {
       educational_pdfs: {
         Row: {
+          cover_url: string | null
           created_at: string
           file_size_bytes: number | null
+          grade_id: string | null
           id: string
           lesson_id: string | null
+          page_count: number | null
+          source_url: string | null
           storage_bucket: string
           storage_path: string
+          subject_id: string | null
+          text_searchable: boolean
           title_ar: string
           unit_id: string | null
           updated_at: string
           version: number
         }
         Insert: {
+          cover_url?: string | null
           created_at?: string
           file_size_bytes?: number | null
+          grade_id?: string | null
           id?: string
           lesson_id?: string | null
+          page_count?: number | null
+          source_url?: string | null
           storage_bucket?: string
           storage_path: string
+          subject_id?: string | null
+          text_searchable?: boolean
           title_ar: string
           unit_id?: string | null
           updated_at?: string
           version?: number
         }
         Update: {
+          cover_url?: string | null
           created_at?: string
           file_size_bytes?: number | null
+          grade_id?: string | null
           id?: string
           lesson_id?: string | null
+          page_count?: number | null
+          source_url?: string | null
           storage_bucket?: string
           storage_path?: string
+          subject_id?: string | null
+          text_searchable?: boolean
           title_ar?: string
           unit_id?: string | null
           updated_at?: string
@@ -53,10 +71,24 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "educational_pdfs_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "educational_pdfs_lesson_id_fkey"
             columns: ["lesson_id"]
             isOneToOne: false
             referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "educational_pdfs_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
             referencedColumns: ["id"]
           },
           {

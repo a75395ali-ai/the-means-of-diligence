@@ -1,19 +1,145 @@
-import { Download, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Search, ExternalLink, Loader2 } from "lucide-react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { drivePreview, driveDownload } from "@/lib/content";
+import { normalizeBookText } from "@/lib/education-rules";
+import { Button } from "@/components/ui/button";
 
-export function PdfViewer({ file, onClose }: { file: { title: string; id: string } | null; onClose: () => void }) {
+export type ReaderFile = { title: string; id?: string; url?: string };
+export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!file) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", key); };
+  }, [file, onClose]);
   if (!file) return null;
+  const url = file.url ?? driveDownload(file.id ?? "");
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+    <div role="dialog" aria-modal="true" aria-label={file.title} className="fixed inset-0 z-50 flex flex-col bg-background">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card px-3 py-2 shadow-soft">
         <p className="truncate text-sm font-bold">{file.title}</p>
         <div className="flex shrink-0 gap-2">
-          <a href={driveDownload(file.id)} target="_blank" rel="noreferrer"
-            className="flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-medium text-primary-foreground"><Download className="size-4" />تنزيل</a>
-          <button onClick={onClose} aria-label="إغلاق" className="grid size-9 place-items-center rounded-xl bg-muted"><X className="size-4" /></button>
+          <Button asChild size="icon" title="تنزيل الملف الأصلي"><a aria-label="تنزيل" href={url} download target="_blank" rel="noreferrer"><Download /></a></Button>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="إغلاق" title="إغلاق"><X /></Button>
         </div>
       </div>
-      <iframe title={file.title} src={drivePreview(file.id)} className="w-full flex-1 border-0" allow="autoplay" />
+      {file.url ? <BookPages key={file.url} url={file.url} /> : <><div className="flex justify-end border-b border-border px-3 py-1"><Button asChild variant="link" size="sm"><a href={drivePreview(file.id ?? "")} target="_blank" rel="noreferrer"><ExternalLink />فتح الملف في نافذة مستقلة</a></Button></div><iframe title={file.title} src={drivePreview(file.id ?? "")} className="w-full flex-1 border-0" allow="autoplay" /></>}
     </div>
   );
+}
+
+function BookPages({ url }: { url: string }) {
+  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [jump, setJump] = useState("1");
+  const [zoom, setZoom] = useState(1);
+  const [width, setWidth] = useState(700);
+  const [rendering, setRendering] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<number[]>([]);
+  const [searched, setSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [hasText, setHasText] = useState(true);
+  const [searchProgress, setSearchProgress] = useState(0);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const searchRun = useRef(0);
+  const textCache = useRef(new Map<number, string>());
+
+  useEffect(() => {
+    let canceled = false;
+    let task: ReturnType<typeof import("pdfjs-dist")["getDocument"]> | undefined;
+    import("pdfjs-dist").then((lib) => {
+      if (canceled) return;
+      lib.GlobalWorkerOptions.workerSrc = workerUrl;
+      task = lib.getDocument({ url, useSystemFonts: true });
+      return task.promise.then((doc) => { if (!canceled) setPdf(doc); });
+    }).catch(() => { if (!canceled) setError("تعذر فتح ملف الكتاب. أعد المحاولة أو نزّل الملف الأصلي."); });
+    return () => { canceled = true; searchRun.current++; void task?.destroy(); };
+  }, [url]);
+  useEffect(() => {
+    const el = container.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => { if (entry) setWidth(Math.max(200, entry.contentRect.width - 24)); });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!pdf) return;
+    let canceled = false;
+    let renderTask: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | undefined;
+    setRendering(true);
+    pdf.getPage(page).then((p) => {
+      const el = canvas.current;
+      if (canceled || !el) return;
+      const base = p.getViewport({ scale: 1 });
+      const view = p.getViewport({ scale: width / base.width * zoom });
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      el.width = Math.floor(view.width * ratio); el.height = Math.floor(view.height * ratio);
+      el.style.width = `${view.width}px`; el.style.height = `${view.height}px`;
+      renderTask = p.render({ canvas: el, viewport: view, transform: [ratio, 0, 0, ratio, 0, 0] });
+      return renderTask.promise;
+    }).then(() => { if (!canceled) setRendering(false); }).catch((e: unknown) => { if (!canceled && !(e instanceof Error && e.name === "RenderingCancelledException")) { setError("تعذر عرض هذه الصفحة."); setRendering(false); } });
+    return () => { canceled = true; renderTask?.cancel(); };
+  }, [pdf, page, width, zoom]);
+  function goTo(value: number) {
+    if (!pdf || !Number.isFinite(value)) return;
+    const n = Math.min(pdf.numPages, Math.max(1, Math.floor(value)));
+    setPage(n); setJump(String(n)); container.current?.scrollTo({ top: 0 });
+  }
+  async function search() {
+    if (!pdf || !query.trim()) return;
+    const run = ++searchRun.current;
+    setSearching(true); setSearched(false); setHits([]); setSearchProgress(0);
+    const results: number[] = [];
+    let textFound = false;
+    const term = normalizeBookText(query);
+    try {
+      for (let n = 1; n <= pdf.numPages; n++) {
+        if (run !== searchRun.current) return;
+        let text = textCache.current.get(n);
+        if (text === undefined) {
+          const p = await pdf.getPage(n); const content = await p.getTextContent();
+          text = normalizeBookText(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+          textCache.current.set(n, text);
+        }
+        if (text) textFound = true;
+        if (text.includes(term)) results.push(n);
+        if (run === searchRun.current) setSearchProgress(Math.round(n / pdf.numPages * 100));
+      }
+      if (run !== searchRun.current) return;
+      setHasText(textFound); setHits(results); setSearched(true);
+      const first = results[0]; if (first !== undefined) goTo(first);
+    } catch { if (run === searchRun.current) setError("تعذر البحث داخل هذا الملف."); }
+    finally { if (run === searchRun.current) setSearching(false); }
+  }
+  return <>
+    <div className="flex flex-wrap items-center justify-center gap-2 border-b border-border bg-card p-2">
+      <Button variant="ghost" size="icon" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled={!pdf || page <= 1} onClick={() => goTo(page - 1)}><ChevronRight /></Button>
+      <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); goTo(Number(jump)); }}>
+        <input aria-label="رقم الصفحة" className="h-9 w-16 rounded-md border border-input bg-background text-center" type="number" min={1} max={pdf?.numPages ?? 1} value={jump} onChange={(e) => setJump(e.target.value)} disabled={!pdf} />
+        <span className="text-xs text-muted-foreground">من {pdf?.numPages ?? "…"}</span><Button variant="outline" size="sm" disabled={!pdf}>انتقال</Button>
+      </form>
+      <Button variant="ghost" size="icon" aria-label="الصفحة التالية" title="الصفحة التالية" disabled={!pdf || page >= pdf.numPages} onClick={() => goTo(page + 1)}><ChevronLeft /></Button>
+      <Button variant="ghost" size="icon" aria-label="تصغير" title="تصغير" disabled={!pdf || zoom <= 0.75} onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))}><ZoomOut /></Button>
+      <span className="w-12 text-center text-xs">{Math.round(zoom * 100)}%</span>
+      <Button variant="ghost" size="icon" aria-label="تكبير" title="تكبير" disabled={!pdf || zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.25))}><ZoomIn /></Button>
+    </div>
+    <form onSubmit={(e) => { e.preventDefault(); void search(); }} className="flex gap-2 border-b border-border bg-card p-2">
+      <input aria-label="البحث داخل الكتاب" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="البحث داخل الكتاب" className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
+      <Button disabled={!pdf || searching || !query.trim()} type="submit" aria-label="بحث"><Search />{searching ? `${searchProgress}%` : "بحث"}</Button>
+    </form>
+    {searched && <div aria-live="polite" className="max-h-28 overflow-y-auto border-b border-border p-2 text-sm">{!hasText ? "هذا الكتاب مصوّر ولا يحتوي نصاً قابلاً للبحث؛ يحتاج إلى معالجة التعرف على النصوص." : hits.length ? <div className="flex flex-wrap gap-2"><span>{hits.length} صفحات مطابقة</span>{hits.map((n) => <Button key={n} variant="outline" size="sm" onClick={() => goTo(n)}>صفحة {n}</Button>)}</div> : "لا توجد نتائج مطابقة."}</div>}
+    <div ref={container} className="relative min-h-0 flex-1 overflow-auto bg-muted p-3" dir="ltr">
+      {error ? <div dir="rtl" role="alert" className="mx-auto max-w-md py-10 text-center"><p>{error}</p><Button asChild variant="link"><a href={url} target="_blank" rel="noreferrer"><ExternalLink />فتح الملف الأصلي</a></Button></div> : <>
+        {(!pdf || rendering) && <div dir="rtl" aria-live="polite" className="sticky top-2 z-10 flex items-center justify-center gap-2 bg-card p-2 text-sm"><Loader2 className="size-4 animate-spin" />جارٍ تحميل الصفحة…</div>}
+        <canvas ref={canvas} role="img" aria-label={`صفحة ${page}`} className="mx-auto shadow-soft" />
+      </>}
+    </div>
+  </>;
 }
