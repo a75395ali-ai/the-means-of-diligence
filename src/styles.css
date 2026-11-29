@@ -8,6 +8,8 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "katex/dist/katex.min.css";
+@import "streamdown/styles.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -101,7 +103,12 @@
   --border: oklch(0.92 0.008 250);
   --input: oklch(0.92 0.008 250);
   --ring: oklch(0.66 0.11 190);
-  --gradient-hero: linear-gradient(135deg, oklch(0.26 0.08 264), oklch(0.4 0.11 245) 55%, oklch(0.55 0.11 200));
+  --gradient-hero: linear-gradient(
+    135deg,
+    oklch(0.26 0.08 264),
+    oklch(0.4 0.11 245) 55%,
+    oklch(0.55 0.11 200)
+  );
   --gradient-teal: linear-gradient(135deg, oklch(0.62 0.11 195), oklch(0.72 0.1 180));
   --shadow-soft: 0 6px 24px -10px color-mix(in oklab, var(--primary) 22%, transparent);
   --shadow-elevated: 0 18px 40px -16px color-mix(in oklab, var(--primary) 40%, transparent);
@@ -131,14 +138,38 @@
   }
 }
 
-@utility bg-hero { background-image: var(--gradient-hero); }
-@utility bg-teal-gradient { background-image: var(--gradient-teal); }
-@utility shadow-soft { box-shadow: var(--shadow-soft); }
-@utility shadow-elevated { box-shadow: var(--shadow-elevated); }
+@utility bg-hero {
+  background-image: var(--gradient-hero);
+}
+@utility bg-teal-gradient {
+  background-image: var(--gradient-teal);
+}
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+@utility shadow-elevated {
+  box-shadow: var(--shadow-elevated);
+}
 @utility card-surface {
   background-color: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: calc(var(--radius) + 4px);
   box-shadow: var(--shadow-soft);
 }
-@layer base { body { font-family: var(--font-sans); } h1,h2,h3 { font-family: var(--font-display); } }
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role="status"] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Home, BookOpen, FileText, CalendarCheck, Sparkles, Trophy, Wifi, WifiOff, Download, GraduationCap, UserRound } from "lucide-react";
+import { Home, BookOpen, FileText, CalendarCheck, MessageSquare, Trophy, Wifi, WifiOff, Download, GraduationCap, UserRound } from "lucide-react";
 import { useOnline } from "@/lib/use-online";
 import { useDownloads } from "@/lib/store";
 import { useAuthUser, useProfile } from "@/lib/auth";
@@ -10,7 +10,7 @@ export const NAV = [
   { to: "/curriculum", label: "المناهج", icon: BookOpen },
   { to: "/exams", label: "الاختبارات", icon: FileText },
   { to: "/planner", label: "جدولي الدراسي", icon: CalendarCheck },
-  { to: "/assistant", label: "المساعد الذكي", icon: Sparkles },
+  { to: "/assistant", label: "المساعد الذكي", icon: MessageSquare },
   { to: "/progress", label: "إنجازاتي", icon: Trophy },
 ] as const;
 
