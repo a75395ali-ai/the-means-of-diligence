@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Home, BookOpen, FileText, CalendarCheck, Sparkles, Trophy, Wifi, WifiOff, Download, GraduationCap } from "lucide-react";
+import { Home, BookOpen, FileText, CalendarCheck, Sparkles, Trophy, Wifi, WifiOff, Download, GraduationCap, UserRound } from "lucide-react";
 import { useOnline } from "@/lib/use-online";
 import { useDownloads } from "@/lib/store";
+import { useAuthUser, useProfile } from "@/lib/auth";
 
 export const NAV = [
   { to: "/", label: "الرئيسية", icon: Home },
@@ -28,9 +29,13 @@ export function Logo() {
 function StatusBar() {
   const online = useOnline();
   const { downloads } = useDownloads();
+  const { user } = useAuthUser();
+  const profile = useProfile(user?.id);
   const active = downloads.filter((d) => d.progress < 100).length;
   return (
     <div className="flex items-center gap-2">
+      {user ? <Link to="/profile" className="flex max-w-40 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium"><UserRound className="size-3.5 shrink-0" /><span className="truncate">{profile.data?.full_name ?? "حسابي"}{profile.data?.grades ? ` · ${profile.data.grades.name_ar}` : ""}</span></Link>
+        : <Link to="/auth" className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">دخول</Link>}
       {active > 0 && (
         <Link to="/progress" className="flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
           <Download className="size-3.5 animate-bounce" /> {active}

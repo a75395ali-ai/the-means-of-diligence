@@ -451,27 +451,36 @@ export type Database = {
           created_at: string
           email: string | null
           full_name: string
+          governorate: string | null
           grade_id: string | null
           id: string
+          phone: string | null
           preferences: Json
+          school_name: string | null
           updated_at: string
         }
         Insert: {
           created_at?: string
           email?: string | null
           full_name: string
+          governorate?: string | null
           grade_id?: string | null
           id: string
+          phone?: string | null
           preferences?: Json
+          school_name?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           email?: string | null
           full_name?: string
+          governorate?: string | null
           grade_id?: string | null
           id?: string
+          phone?: string | null
           preferences?: Json
+          school_name?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -749,6 +758,48 @@ export type Database = {
             columns: ["grade_id"]
             isOneToOne: false
             referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      textbook_progress: {
+        Row: {
+          completed_at: string | null
+          id: string
+          is_completed: boolean
+          opened_at: string
+          pdf_id: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          id?: string
+          is_completed?: boolean
+          opened_at?: string
+          pdf_id: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          id?: string
+          is_completed?: boolean
+          opened_at?: string
+          pdf_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "textbook_progress_pdf_id_fkey"
+            columns: ["pdf_id"]
+            isOneToOne: false
+            referencedRelation: "educational_pdfs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "textbook_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
