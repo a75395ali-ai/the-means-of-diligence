@@ -6,7 +6,7 @@ import { drivePreview, driveDownload } from "@/lib/content";
 import { normalizeBookText } from "@/lib/education-rules";
 import { Button } from "@/components/ui/button";
 
-export type ReaderFile = { title: string; id?: string; url?: string };
+export type ReaderFile = { title: string; id?: string; url?: string; downloadUrl?: string };
 export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose: () => void }) {
   useEffect(() => {
     if (!file) return;
@@ -23,7 +23,7 @@ export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose:
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card px-3 py-2 shadow-soft">
         <p className="truncate text-sm font-bold">{file.title}</p>
         <div className="flex shrink-0 gap-2">
-          <Button asChild size="icon" title="تنزيل الملف الأصلي"><a aria-label="تنزيل" href={url} download target="_blank" rel="noreferrer"><Download /></a></Button>
+          <Button asChild size="icon" title="تنزيل الملف الأصلي"><a aria-label="تنزيل" href={file.downloadUrl ?? url} download target="_blank" rel="noreferrer"><Download /></a></Button>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="إغلاق" title="إغلاق"><X /></Button>
         </div>
       </div>

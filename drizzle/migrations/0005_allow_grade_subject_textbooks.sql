@@ -1,0 +1,2 @@
+ALTER TABLE public.educational_pdfs DROP CONSTRAINT educational_pdfs_check;
+ALTER TABLE public.educational_pdfs ADD CONSTRAINT educational_pdfs_check CHECK (lesson_id IS NOT NULL OR unit_id IS NOT NULL OR (grade_id IS NOT NULL AND subject_id IS NOT NULL));

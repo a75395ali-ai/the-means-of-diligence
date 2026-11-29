@@ -1,0 +1,1 @@
+CREATE POLICY textbooks_storage_public_read ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'educational-pdfs');

@@ -11,7 +11,12 @@ export const textbooksQuery = queryOptions({
     return data;
   },
 });
-export function textbookUrl(book: Textbook) {
+
+export async function textbookUrl(book: Textbook, download = false) {
   if (book.storage_bucket === "lovable-assets" && book.storage_path.startsWith("/__l5e/assets-v1/")) return book.storage_path;
-  return supabase.storage.from(book.storage_bucket).getPublicUrl(book.storage_path).data.publicUrl;
+  const { data, error } = download
+    ? await supabase.storage.from(book.storage_bucket).createSignedUrl(book.storage_path, 3600, { download: `${book.title_ar}.pdf` })
+    : await supabase.storage.from(book.storage_bucket).createSignedUrl(book.storage_path, 3600);
+  if (error) throw error;
+  return data.signedUrl;
 }

@@ -29,6 +29,20 @@
       "when": 1795956935552,
       "tag": "0003_student_profiles_and_book_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795982911761,
+      "tag": "0004_allow_textbook_storage_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795983387133,
+      "tag": "0005_allow_grade_subject_textbooks",
+      "breakpoints": true
     }
   ]
 }
