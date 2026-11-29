@@ -1,0 +1,112 @@
+import { z } from "zod";
+
+export const studyModelIdSchema = z.enum([
+  "step-by-step", "active-recall", "exam-practice", "revision", "study-planning",
+]);
+export type StudyModelId = z.infer<typeof studyModelIdSchema>;
+
+export type StudyModel = {
+  id: StudyModelId;
+  title: string;
+  instructions: string;
+  responseSections: readonly string[];
+};
+
+export const STUDY_MODELS: readonly StudyModel[] = [
+  {
+    id: "step-by-step",
+    title: "التعلم خطوة بخطوة",
+    instructions: "ابدأ بالمبادئ الأساسية، وقسم الدرس إلى خطوات صغيرة. وضح المصطلحات ثم قدم مثالاً وتمريناً. تحقق من فهم الطالب قبل الانتقال للخطوة التالية.",
+    responseSections: ["الفكرة الأساسية", "الخطوة الحالية", "مثال", "تحقق من فهمك"],
+  },
+  {
+    id: "active-recall",
+    title: "الاستدعاء النشط",
+    instructions: "ابدأ بسؤال واحد واطلب تفسير التفكير. قدم تلميحات متدرجة بدلاً من كشف الإجابة. صحح المفاهيم باحترام، واكشف الحل الكامل إذا طلب الطالب ذلك.",
+    responseSections: ["سؤال للمذاكرة", "تلميح", "مراجعة التفكير"],
+  },
+  {
+    id: "exam-practice",
+    title: "التدريب على الاختبارات",
+    instructions: "ميز التدريب المولد عن النماذج الرسمية. لا تختلق إجابات رسمية. لا تصحح نموذجاً رسمياً دون مفتاح معتمد، وسم تقييم الإجابات الكتابية بأنه تقديري لا نتيجة رسمية.",
+    responseSections: ["نوع التدريب ومصدره", "الأسئلة", "التصحيح والتفسير"],
+  },
+  {
+    id: "revision",
+    title: "التلخيص والمراجعة",
+    instructions: "لخص النص المتاح وحده، واستخرج التعريفات والقواعد والمفاهيم الأساسية. قدم بطاقات مراجعة وفروقاً بين المفاهيم المتشابهة دون اختلاق مراجع أو أرقام صفحات.",
+    responseSections: ["أهم النقاط", "التعريفات والقواعد", "بطاقات مراجعة"],
+  },
+  {
+    id: "study-planning",
+    title: "التكرار المتباعد والتخطيط",
+    instructions: "اسأل عن الوقت المتاح ومواعيد الاختبارات قبل اقتراح الخطة. اقترح جلسات مراجعة متباعدة وراع نقاط الضعف. اعرض أي تعديل على الطالب ولا تغير جدوله تلقائياً.",
+    responseSections: ["الوقت المتاح", "خطة مقترحة", "جلسات المراجعة"],
+  },
+];
+
+export const STUDY_ACTIONS = [
+  { id: "simple", label: "اشرح الدرس ببساطة" },
+  { id: "detailed", label: "اشرح بالتفصيل" },
+  { id: "quiz", label: "اختبرني في هذا الدرس" },
+  { id: "summary", label: "لخص أهم النقاط" },
+  { id: "practice", label: "أنشئ أسئلة تدريبية" },
+  { id: "mistakes", label: "وضح أخطائي" },
+  { id: "examples", label: "أعطني أمثلة محلولة" },
+  { id: "flashcards", label: "أنشئ بطاقات مراجعة" },
+  { id: "plan", label: "أنشئ خطة مذاكرة" },
+] as const;
+
+export const studyContextSchema = z.object({
+  gradeId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+  bookId: z.string().uuid().optional(),
+  modelId: studyModelIdSchema,
+  topic: z.string().trim().max(300).default(""),
+  difficulty: z.enum(["beginner", "intermediate", "advanced"]).default("beginner"),
+});
+export type StudyContext = z.infer<typeof studyContextSchema>;
+
+type CatalogMaterial = { id: string; grade_id: string | null; subject_id: string | null };
+type CatalogSubject = { id: string; grade_id: string };
+
+/** Selection follows real catalog relationships; titles never establish ownership. */
+export function selectStudyMaterials<T extends CatalogMaterial>(
+  context: StudyContext,
+  subjects: readonly CatalogSubject[],
+  materials: readonly T[],
+): T[] {
+  const validSubject = subjects.some((subject) =>
+    subject.id === context.subjectId && subject.grade_id === context.gradeId,
+  );
+  if (!validSubject) return [];
+  return materials.filter((material) =>
+    material.grade_id === context.gradeId &&
+    material.subject_id === context.subjectId &&
+    (!context.bookId || material.id === context.bookId),
+  );
+}
+
+export const studySourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("curriculum"), materialId: z.string().uuid(), excerpt: z.string().trim().min(1) }),
+  z.object({ kind: z.literal("general") }),
+  z.object({ kind: z.literal("generated-practice") }),
+  z.object({ kind: z.literal("official-exam"), examId: z.string().uuid() }),
+  z.object({ kind: z.literal("demo") }),
+]);
+
+/** A demo may link a book, but cannot claim it extracted or understood the PDF. */
+export function demoStudyResponse(modelId: StudyModelId, hasSelectedMaterial: boolean) {
+  const model = STUDY_MODELS.find((item) => item.id === modelId);
+  if (!model) throw new Error("نمط المذاكرة غير متاح");
+  return {
+    source: { kind: "demo" } as const,
+    modelId,
+    sections: model.responseSections,
+    content: hasSelectedMaterial
+      ? "هذه تجربة لطريقة المذاكرة وليست إجابة ذكاء اصطناعي. الكتاب المحدد متاح للقراءة، لكن محتواه لم يُستخرج للمساعد بعد."
+      : "هذه تجربة لطريقة المذاكرة وليست إجابة ذكاء اصطناعي. اختر الصف والمادة والكتاب المتاح قبل متابعة المذاكرة.",
+    canGradeOfficialExam: false,
+    canModifySchedule: false,
+  };
+}

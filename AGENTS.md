@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Study assistant
+- Keep study model definitions, context validation, and source classification in the browser-safe study-models module so UI and future server services share content safeguards.
+- Demo responses must remain explicitly classified as demo, not curriculum extraction or live inference, because selecting a PDF does not establish access to its text.
