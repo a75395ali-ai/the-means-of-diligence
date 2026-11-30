@@ -14,6 +14,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "../components/ui/sonner";
 import { AppShell } from "../components/app/app-shell";
+import { useAuthUser } from "../lib/auth";
+import { useLocation, Navigate } from "@tanstack/react-router";
 
 function NotFoundComponent() {
   return (
@@ -129,10 +131,21 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <AuthGate />
       <Toaster position="top-center" />
     </QueryClientProvider>
   );
+}
+
+// Whole app requires sign-in; only the sign-in and password-reset pages stay public.
+const PUBLIC_PATHS = ["/auth", "/reset-password"];
+
+function AuthGate() {
+  const { user, ready } = useAuthUser();
+  const { pathname } = useLocation();
+  const isPublic = PUBLIC_PATHS.includes(pathname);
+  if (isPublic) return <div className="min-h-screen bg-background px-4 py-8"><Outlet /></div>;
+  if (!ready) return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">جارٍ التحقق من الحساب…</div>;
+  if (!user) return <Navigate to="/auth" />;
+  return <AppShell><Outlet /></AppShell>;
 }
