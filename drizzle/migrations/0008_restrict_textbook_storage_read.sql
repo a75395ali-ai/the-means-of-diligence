@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS textbooks_storage_public_read ON storage.objects;
+CREATE POLICY textbooks_storage_signed_in_read ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'educational-pdfs');
