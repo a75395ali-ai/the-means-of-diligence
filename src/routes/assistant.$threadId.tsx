@@ -14,7 +14,7 @@ export const Route = createFileRoute("/assistant/$threadId")({
       { property: "og:title", content: "محادثة المذاكرة | وسيلة الاجتهاد" },
       {
         property: "og:description",
-        content: "تابع محادثة الدراسة التجريبية وراجع رسائلك المحفوظة في هذا المتصفح.",
+        content: "تابع أسئلتك وإجابات المساعد الذكي وراجع رسائلك المحفوظة في هذا المتصفح.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

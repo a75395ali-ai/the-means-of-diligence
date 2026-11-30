@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useAuthUser } from "@/lib/auth";
+import { answerStudyQuestion } from "@/lib/study.functions";
 import {
   BookOpen,
   Plus,
@@ -46,6 +49,7 @@ import {
   STUDY_ACTIONS,
   selectStudyMaterials,
   studyModelIdSchema,
+  studyInferenceHistory,
   type StudyContext,
 } from "@/lib/study-models";
 import {
@@ -54,7 +58,6 @@ import {
   createStudyThread,
   updateStudyThread,
   makeStudyMessage,
-  studyDemoText,
   type StudyThread,
 } from "@/lib/study-threads";
 import { PdfViewer, type ReaderFile } from "./pdf-viewer";
@@ -226,7 +229,7 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
         <div className="min-w-0">
           <h1 className="text-lg font-bold sm:text-2xl">المساعد الدراسي الذكي</h1>
           <p className="text-xs text-muted-foreground">
-            المرحلة الأولى · وضع تجريبي دون ذكاء اصطناعي مباشر
+            إجابات ذكية · شرح ومراجعة وتدريب
           </p>
         </div>
       </header>
@@ -421,7 +424,6 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
               key={active.id}
               thread={active}
               validContext={validContext}
-              hasBook={!!selectedBook}
               blocked={!!storageError || externalChange}
               onSave={saveMessages}
             />
@@ -453,49 +455,67 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
 function StudyChat({
   thread,
   validContext,
-  hasBook,
   blocked,
   onSave,
 }: {
   thread: StudyThread;
   validContext: boolean;
-  hasBook: boolean;
   blocked: boolean;
   onSave: (id: string, messages: StudyThread["messages"]) => boolean;
 }) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const { user, ready: authReady } = useAuthUser();
+  const answer = useServerFn(answerStudyQuestion);
+  const pending = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     textarea.current?.focus({ preventScroll: true });
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
   }, []);
-  function send(input: string) {
+  async function send(input: string) {
     const prompt = input.trim();
-    if (!prompt || loading || blocked || !validContext) return;
+    if (!prompt || pending.current || blocked || !validContext || !user) return;
     const next = [...thread.messages, makeStudyMessage("user", prompt)];
     if (!onSave(thread.id, next)) return;
+    pending.current = true;
     setText("");
+    setError("");
     setLoading(true);
     textarea.current?.focus({ preventScroll: true });
-    const response = studyDemoText(thread.context, hasBook);
-    timer.current = setTimeout(() => {
-      onSave(thread.id, [...next, makeStudyMessage("assistant", response)]);
+    try {
+      const result = await answer({ data: { context: thread.context, messages: studyInferenceHistory(next) } });
+      if (result.error || !result.text) {
+        setError(result.error ?? "لم تصل إجابة. حاول لاحقاً.");
+        setText(prompt);
+        return;
+      }
+      onSave(thread.id, [...next, makeStudyMessage("assistant", result.text, "general")]);
+      if (result.incomplete) setError("وصل جزء من الإجابة فقط؛ يمكنك طلب إكمالها.");
+    } catch {
+      setError("تعذر إرسال السؤال. تحقق من تسجيل دخولك واتصالك؛ سؤالك محفوظ.");
+      setText(prompt);
+    } finally {
+      pending.current = false;
       setLoading(false);
       textarea.current?.focus({ preventScroll: true });
-    }, 350);
+    }
   }
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="min-w-0 break-words text-sm font-bold">{thread.title}</h2>
         <span className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-accent-foreground">
-          تجريبي
+          ذكاء اصطناعي
         </span>
       </div>
+      {authReady && !user && (
+        <div className="flex flex-wrap items-center gap-2 border-s-2 border-secondary ps-3 text-sm">
+          <span>سجّل الدخول للحصول على إجابات حقيقية؛ محادثاتك السابقة باقية.</span>
+          <Button asChild variant="outline" size="sm"><Link to="/auth">تسجيل الدخول</Link></Button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Conversation className="h-[360px] min-h-64 rounded-lg border border-border bg-card sm:h-[460px]">
         <ConversationContent className="gap-5 p-3 sm:p-4">
           {!thread.messages.length && (
@@ -510,7 +530,7 @@ function StudyChat({
               className={message.role === "user" ? "me-auto" : "ms-auto"}
             >
               <span className="text-[10px] text-muted-foreground">
-                {message.role === "assistant" ? "المساعد · رد تجريبي" : "أنت"} ·{" "}
+                {message.role === "assistant" ? (message.metadata.source === "general" ? "المساعد · إجابة ذكية عامة" : "المساعد · رد تجريبي سابق") : "أنت"} ·{" "}
                 {new Date(message.metadata.createdAt).toLocaleTimeString("ar", {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -539,7 +559,7 @@ function StudyChat({
           ))}
           {loading && (
             <div role="status">
-              <Shimmer>جارٍ تجهيز الرد التجريبي…</Shimmer>
+              <Shimmer>جارٍ التفكير في سؤالك…</Shimmer>
             </div>
           )}
         </ConversationContent>
@@ -552,8 +572,8 @@ function StudyChat({
             variant="outline"
             size="sm"
             className="shrink-0"
-            disabled={loading || blocked || !validContext}
-            onClick={() => send(action.label)}
+            disabled={loading || blocked || !validContext || !user}
+            onClick={() => { void send(action.label); }}
           >
             {action.label}
           </Button>
@@ -567,18 +587,18 @@ function StudyChat({
           maxLength={6000}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          disabled={blocked || !validContext}
+          disabled={blocked || !validContext || !user || loading}
           className="min-h-20 text-sm"
         />
         <PromptInputFooter className="justify-between">
           <span className="text-[10px] text-muted-foreground">
-            ردود توضيحية تجريبية، لا إجابات من الكتاب
+            قد يخطئ المساعد؛ الإجابات ليست مقتبسة من الكتاب. يتطلب الإنترنت ورصيد تشغيل.
           </span>
           <PromptInputSubmit
             aria-label="إرسال"
             title="إرسال"
             status={loading ? "submitted" : "ready"}
-            disabled={loading || blocked || !validContext || !text.trim()}
+            disabled={loading || blocked || !validContext || !user || !text.trim()}
             className="shrink-0"
           >
             {!loading && <Send className="size-4" />}

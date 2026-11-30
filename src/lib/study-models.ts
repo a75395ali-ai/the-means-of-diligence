@@ -67,6 +67,40 @@ export const studyContextSchema = z.object({
 });
 export type StudyContext = z.infer<typeof studyContextSchema>;
 
+export const studyInferenceSchema = z.object({
+  context: studyContextSchema.extend({
+    year: z.string().max(30),
+    term: z.enum(["all", "first", "second"]),
+    unit: z.string().max(150),
+  }),
+  messages: z.array(z.object({
+    role: z.enum(["user", "assistant"]),
+    text: z.string().trim().min(1).max(6000),
+  })).min(1).max(12),
+}).refine((input) => input.messages.at(-1)?.role === "user", {
+  message: "يجب أن تنتهي المحادثة بسؤال الطالب",
+}).refine((input) => input.messages.reduce((size, message) => size + message.text.length, 0) <= 24000, {
+  message: "سياق المحادثة طويل جداً",
+});
+
+/** Demo content is not model history; legacy threads retain it only for display. */
+export function studyInferenceHistory(messages: readonly {
+  role: "user" | "assistant";
+  parts: readonly { text: string }[];
+  metadata: { source?: "demo" | "general" | undefined };
+}[]) {
+  const history = messages
+    .filter((message) => message.role === "user" || message.metadata.source === "general")
+    .map((message) => ({ role: message.role, text: message.parts.map((part) => part.text).join("\n").slice(0, 6000) }))
+    .filter((message) => message.text.trim())
+    .slice(-12);
+  let size = 0;
+  return history.reverse().filter((message) => {
+    size += message.text.length;
+    return size <= 24000;
+  }).reverse();
+}
+
 type CatalogMaterial = { id: string; grade_id: string | null; subject_id: string | null };
 type CatalogSubject = { id: string; grade_id: string };
 

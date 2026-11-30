@@ -38,4 +38,12 @@ describe("المحادثات المنفصلة المحفوظة على الجها
       "demo",
     );
   });
+  it("يحفظ الإجابات الحقيقية دون تغيير تصنيف الرسائل التجريبية السابقة", () => {
+    const thread = createStudyThread(context, "رياضيات");
+    thread.messages = [makeStudyMessage("assistant", "قديم"), makeStudyMessage("assistant", "س = 4", "general")];
+    const restored = parseStudyThreads(JSON.stringify([thread]));
+    expect(restored[0]?.messages[0]?.metadata.source).toBe("demo");
+    expect(restored[0]?.messages[1]?.metadata.source).toBe("general");
+    expect(restored[0]?.messages[1]?.parts[0]?.text).toBe("س = 4");
+  });
 });

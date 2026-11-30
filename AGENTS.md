@@ -33,3 +33,5 @@ use the editor.
 - Keep study model definitions, context validation, and source classification in the browser-safe study-models module so UI and future server services share content safeguards.
 - Demo responses must remain explicitly classified as demo, not curriculum extraction or live inference, because selecting a PDF does not establish access to its text.
 - Local study threads use dedicated /assistant/$threadId URLs and versioned browser storage with validated per-thread context and UIMessage text parts; this prevents history mixing and preserves reload restoration without cloud persistence.
+- Live study inference uses an authenticated server function with bounded validated history and server-verified catalog relationships; model calls and credentials never enter browser code.
+- Preserve legacy demo messages for display but exclude them from inference history; live answers are general knowledge until actual curriculum text is supplied.

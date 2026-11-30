@@ -10,13 +10,13 @@ export const Route = createFileRoute("/assistant/")({
       {
         name: "description",
         content:
-          "محادثات مذاكرة حسب الصف والمادة، وخمسة أنماط دراسة في وضع تجريبي محفوظ على جهازك.",
+          "إجابات ذكية وشرح وحل مسائل مع خمسة أنماط مذاكرة ومحادثات محفوظة على جهازك.",
       },
       { property: "og:title", content: "المساعد الدراسي الذكي | وسيلة الاجتهاد" },
       {
         property: "og:description",
         content:
-          "ابدأ جلسة مذاكرة منفصلة مع كتبك وأنماط المراجعة الخمسة، دون تشغيل ذكاء اصطناعي مباشر.",
+          "ابدأ جلسة مذاكرة بإجابات الذكاء الاصطناعي وراجع كتبك وأنماط المراجعة الخمسة.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -7,7 +7,7 @@ const messageSchema = z.object({
   id: z.string(),
   role: z.enum(["user", "assistant"]),
   parts: z.array(z.object({ type: z.literal("text"), text: z.string() })),
-  metadata: z.object({ createdAt: z.string(), source: z.literal("demo").optional() }),
+  metadata: z.object({ createdAt: z.string(), source: z.enum(["demo", "general"]).optional() }),
 });
 const threadSchema = z.object({
   id: z.string().uuid(),
@@ -36,14 +36,14 @@ export function createStudyThread(context: StudyThread["context"], title: string
 export function updateStudyThread(threads: StudyThread[], updated: StudyThread) {
   return threads.map((thread) => (thread.id === updated.id ? updated : thread));
 }
-export function makeStudyMessage(role: "user" | "assistant", text: string): StudyMessage {
+export function makeStudyMessage(role: "user" | "assistant", text: string, source: "demo" | "general" = "demo"): StudyMessage {
   return {
     id: crypto.randomUUID(),
     role,
     parts: [{ type: "text", text }],
     metadata: {
       createdAt: new Date().toISOString(),
-      ...(role === "assistant" ? { source: "demo" as const } : {}),
+      ...(role === "assistant" ? { source } : {}),
     },
   };
 }
