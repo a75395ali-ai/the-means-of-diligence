@@ -71,6 +71,13 @@
       "when": 1796056900179,
       "tag": "0009_tighten_catalog_read_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796059993813,
+      "tag": "0010_textbook_files_server_signed_only",
+      "breakpoints": true
     }
   ]
 }

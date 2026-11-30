@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "textbooks_storage_signed_in_read" ON storage.objects;
