@@ -1,0 +1,12 @@
+DROP POLICY IF EXISTS grades_select_all ON public.grades;
+CREATE POLICY grades_select_signed_in ON public.grades FOR SELECT TO authenticated USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS subjects_select_all ON public.subjects;
+CREATE POLICY subjects_select_signed_in ON public.subjects FOR SELECT TO authenticated USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS units_select_all ON public.units;
+CREATE POLICY units_select_signed_in ON public.units FOR SELECT TO authenticated USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS pdfs_select_authenticated ON public.educational_pdfs;
+CREATE POLICY pdfs_select_signed_in ON public.educational_pdfs FOR SELECT TO authenticated USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS curriculum_pages_read_signed_in ON public.curriculum_pages;
+CREATE POLICY curriculum_pages_select_signed_in ON public.curriculum_pages FOR SELECT TO authenticated USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS textbooks_storage_signed_in_read ON storage.objects;
+CREATE POLICY textbooks_storage_signed_in_read ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'educational-pdfs' AND (select auth.uid()) IS NOT NULL);
