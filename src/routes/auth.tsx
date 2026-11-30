@@ -41,7 +41,7 @@ function AuthPage() {
         const parsed = studentSignupSchema.safeParse(f);
         if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "تحقق من البيانات");
         const value = parsed.data;
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: value.email,
           password: value.password,
           options: {
@@ -50,7 +50,8 @@ function AuthPage() {
           },
         });
         if (error) throw new Error(error.message.includes("registered") ? "هذا البريد مسجل مسبقاً" : "تعذر إنشاء الحساب، تحقق من البيانات وحاول مجدداً");
-        setSent("تم إنشاء الحساب. افتح الرسالة المرسلة إلى بريدك لتأكيده ثم سجّل الدخول.");
+        if (data.session) { toast.success("تم إنشاء الحساب"); navigate({ to: "/" }); return; }
+        setSent("تم إنشاء الحساب. سجّل الدخول الآن ببريدك وكلمة المرور.");
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "حدث خطأ");
