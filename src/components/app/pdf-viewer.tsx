@@ -5,8 +5,9 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { drivePreview, driveDownload } from "@/lib/content";
 import { normalizeBookText } from "@/lib/education-rules";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 
-export type ReaderFile = { title: string; id?: string; url?: string; downloadUrl?: string; page?: number };
+export type ReaderFile = { title: string; id?: string; url?: string; downloadUrl?: string; page?: number; bookId?: string };
 export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose: () => void }) {
   useEffect(() => {
     if (!file) return;
@@ -27,12 +28,12 @@ export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose:
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="إغلاق" title="إغلاق"><X /></Button>
         </div>
       </div>
-      {file.url ? <BookPages key={`${file.url}#${file.page ?? 1}`} url={file.url} initialPage={file.page} /> : <><div className="flex justify-end border-b border-border px-3 py-1"><Button asChild variant="link" size="sm"><a href={drivePreview(file.id ?? "")} target="_blank" rel="noreferrer"><ExternalLink />فتح الملف في نافذة مستقلة</a></Button></div><iframe title={file.title} src={drivePreview(file.id ?? "")} className="w-full flex-1 border-0" allow="autoplay" /></>}
+      {file.url ? <BookPages key={`${file.url}#${file.page ?? 1}`} url={file.url} initialPage={file.page} bookId={file.bookId} /> : <><div className="flex justify-end border-b border-border px-3 py-1"><Button asChild variant="link" size="sm"><a href={drivePreview(file.id ?? "")} target="_blank" rel="noreferrer"><ExternalLink />فتح الملف في نافذة مستقلة</a></Button></div><iframe title={file.title} src={drivePreview(file.id ?? "")} className="w-full flex-1 border-0" allow="autoplay" /></>}
     </div>
   );
 }
 
-function BookPages({ url, initialPage = 1 }: { url: string; initialPage?: number | undefined }) {
+function BookPages({ url, initialPage = 1, bookId }: { url: string; initialPage?: number | undefined; bookId?: string | undefined }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState("");
   const [page, setPage] = useState(Math.max(1, Math.floor(initialPage)));
@@ -50,6 +51,7 @@ function BookPages({ url, initialPage = 1 }: { url: string; initialPage?: number
   const container = useRef<HTMLDivElement>(null);
   const searchRun = useRef(0);
   const textCache = useRef(new Map<number, string>());
+  const indexed = useRef<{ page: number; text: string }[] | null>(null);
 
   useEffect(() => {
     let canceled = false;
@@ -100,6 +102,20 @@ function BookPages({ url, initialPage = 1 }: { url: string; initialPage?: number
     let textFound = false;
     const term = normalizeBookText(query);
     try {
+      // Scanned books have no text layer; use the OCR page text stored in the database.
+      if (bookId) {
+        if (!indexed.current) {
+          const { data, error: dbError } = await supabase.from("curriculum_pages").select("page_number, content").eq("book_id", bookId).order("page_number");
+          if (!dbError && data?.length) indexed.current = data.map((row) => ({ page: row.page_number, text: normalizeBookText(row.content) }));
+        }
+        if (run !== searchRun.current) return;
+        if (indexed.current) {
+          const found = indexed.current.filter((row) => row.text.includes(term)).map((row) => row.page);
+          setHasText(true); setHits(found); setSearched(true); setSearchProgress(100);
+          const first = found[0]; if (first !== undefined) goTo(first);
+          return;
+        }
+      }
       for (let n = 1; n <= pdf.numPages; n++) {
         if (run !== searchRun.current) return;
         let text = textCache.current.get(n);

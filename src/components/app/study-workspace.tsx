@@ -191,7 +191,7 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
     if (!book) { toast.error("هذا الكتاب لم يعد متاحاً في المكتبة."); return; }
     try {
       const [url, downloadUrl] = await Promise.all([textbookUrl(book), textbookUrl(book, true)]);
-      setReader({ title: book.title_ar, url, downloadUrl, page: citation.page });
+      setReader({ title: book.title_ar, url, downloadUrl, page: citation.page, bookId: book.id });
     } catch {
       toast.error("تعذر فتح صفحة الكتاب، تحقق من اتصالك وحاول مجدداً.");
     }
@@ -204,7 +204,7 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
         textbookUrl(selectedBook),
         textbookUrl(selectedBook, true),
       ]);
-      setReader({ title: selectedBook.title_ar, url, downloadUrl });
+      setReader({ title: selectedBook.title_ar, url, downloadUrl, bookId: selectedBook.id });
     } catch {
       toast.error("تعذر فتح الكتاب، تحقق من اتصالك وحاول مجدداً.");
     } finally {

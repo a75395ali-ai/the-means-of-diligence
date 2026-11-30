@@ -32,7 +32,7 @@ function Curriculum() {
     setBusy(`read-${book.id}`);
     try {
       const [url, downloadUrl] = await Promise.all([textbookUrl(book), textbookUrl(book, true)]);
-      setOpen({ title: book.title_ar, url, downloadUrl });
+      setOpen({ title: book.title_ar, url, downloadUrl, bookId: book.id });
     } catch {
       toast.error("تعذر فتح الكتاب، حاول مرة أخرى");
     } finally { setBusy(""); }
