@@ -38,3 +38,4 @@ use the editor.
 - Preserve legacy demo messages for display but exclude them from inference history.
 - Curriculum answers come only from pages retrieved from `curriculum_pages` (OCR text per book page) via `search_curriculum_pages`; citations are the retrieved book/page pairs, so the model cannot invent page references. Without matches, answers are labelled general knowledge.
 - Whole app is gated client-side in __root AuthGate (session lives in browser storage); only /auth and /reset-password are public. Server functions keep their own auth checks.
+- PWA: manifest in public/manifest.webmanifest; vite-plugin-pwa generateSW (/sw.js, NetworkFirst navigations) registered only from src/lib/pwa.ts, which refuses dev/iframe/Lovable preview hosts so previews never get stale caches. Books stay online (signed private URLs).

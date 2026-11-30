@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Home, BookOpen, FileText, CalendarCheck, MessageSquare, Trophy, Wifi, WifiOff, Download, GraduationCap, UserRound } from "lucide-react";
+import appIcon from "@/assets/app-icon.jpg";
+import { Home, BookOpen, FileText, CalendarCheck, MessageSquare, Trophy, Wifi, WifiOff, Download, UserRound } from "lucide-react";
 import { useOnline } from "@/lib/use-online";
 import { useDownloads } from "@/lib/store";
 import { useAuthUser, useProfile } from "@/lib/auth";
@@ -17,7 +18,7 @@ export const NAV = [
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2">
-      <span className="grid size-10 place-items-center rounded-2xl bg-hero text-primary-foreground shadow-soft"><GraduationCap className="size-5" /></span>
+      <img src={appIcon} alt="" width={40} height={40} className="size-10 shrink-0 rounded-2xl shadow-soft" />
       <span className="leading-tight">
         <span className="block font-display text-sm font-bold text-primary">وسيلة الاجتهاد</span>
         <span className="block text-[11px] text-muted-foreground">والتفوق المستمر</span>
@@ -65,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="mt-auto text-xs text-muted-foreground">نموذج أولي — المرحلة الأولى</p>
       </aside>
       <div className="lg:pr-64">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-background/85 px-4 py-3 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-20 flex pt-[max(0.75rem,env(safe-area-inset-top))] items-center justify-between border-b border-border bg-background/85 px-4 py-3 backdrop-blur lg:px-8">
           <div className="lg:hidden"><Logo /></div>
           <div className="hidden lg:block" />
           <StatusBar />
