@@ -18,3 +18,16 @@ describe("حماية سياق الإجابات الحقيقية", () => {
     }, messages: [{ role: "user", text: "لخص" }] }).success).toBe(false);
   });
 });
+describe("البحث في صفحات المنهج", () => {
+  it("يستخرج كلمات السؤال المفيدة ويحذف أداة التعريف وكلمات السؤال", async () => {
+    const { curriculumSearchTerms } = await import("@/lib/study-models");
+    expect(curriculumSearchTerms("ما هي الضمائر المنفصلة؟")).toEqual(["ضمائر", "منفصله"]);
+  });
+  it("يحفظ مراجع صفحات الكتاب مع إجابة المنهج ويضمها لسياق المحادثة", () => {
+    const answer = makeStudyMessage("assistant", "الضمير اسم مبني", "curriculum", [
+      { bookId: "11111111-1111-4111-8111-111111111111", bookTitle: "النحو والصرف", page: 30 },
+    ]);
+    expect(answer.metadata.citations?.[0]?.page).toBe(30);
+    expect(studyInferenceHistory([answer])).toEqual([{ role: "assistant", text: "الضمير اسم مبني" }]);
+  });
+});

@@ -1,13 +1,13 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { studyContextSchema, demoStudyResponse, type StudyContext } from "./study-models";
+import { studyContextSchema, demoStudyResponse, curriculumCitationSchema, type StudyContext, type CurriculumCitation } from "./study-models";
 
 export const STUDY_STORAGE_KEY = "waseela-study-threads-v1";
 const messageSchema = z.object({
   id: z.string(),
   role: z.enum(["user", "assistant"]),
   parts: z.array(z.object({ type: z.literal("text"), text: z.string() })),
-  metadata: z.object({ createdAt: z.string(), source: z.enum(["demo", "general"]).optional() }),
+  metadata: z.object({ createdAt: z.string(), source: z.enum(["demo", "general", "curriculum"]).optional(), citations: z.array(curriculumCitationSchema).max(6).optional() }),
 });
 const threadSchema = z.object({
   id: z.string().uuid(),
@@ -36,7 +36,7 @@ export function createStudyThread(context: StudyThread["context"], title: string
 export function updateStudyThread(threads: StudyThread[], updated: StudyThread) {
   return threads.map((thread) => (thread.id === updated.id ? updated : thread));
 }
-export function makeStudyMessage(role: "user" | "assistant", text: string, source: "demo" | "general" = "demo"): StudyMessage {
+export function makeStudyMessage(role: "user" | "assistant", text: string, source: "demo" | "general" | "curriculum" = "demo", citations?: CurriculumCitation[]): StudyMessage {
   return {
     id: crypto.randomUUID(),
     role,
@@ -44,6 +44,7 @@ export function makeStudyMessage(role: "user" | "assistant", text: string, sourc
     metadata: {
       createdAt: new Date().toISOString(),
       ...(role === "assistant" ? { source } : {}),
+      ...(role === "assistant" && citations?.length ? { citations } : {}),
     },
   };
 }

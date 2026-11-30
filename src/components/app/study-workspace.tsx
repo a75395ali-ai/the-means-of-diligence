@@ -51,6 +51,7 @@ import {
   studyModelIdSchema,
   studyInferenceHistory,
   type StudyContext,
+  type CurriculumCitation,
 } from "@/lib/study-models";
 import {
   STUDY_STORAGE_KEY,
@@ -184,6 +185,16 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
     );
     if (persist([thread, ...threadsRef.current]))
       void navigate({ to: "/assistant/$threadId", params: { threadId: thread.id } });
+  }
+  async function openCitation(citation: CurriculumCitation) {
+    const book = books.find((item) => item.id === citation.bookId);
+    if (!book) { toast.error("هذا الكتاب لم يعد متاحاً في المكتبة."); return; }
+    try {
+      const [url, downloadUrl] = await Promise.all([textbookUrl(book), textbookUrl(book, true)]);
+      setReader({ title: book.title_ar, url, downloadUrl, page: citation.page });
+    } catch {
+      toast.error("تعذر فتح صفحة الكتاب، تحقق من اتصالك وحاول مجدداً.");
+    }
   }
   async function openBook() {
     if (!selectedBook) return;
@@ -426,6 +437,7 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
               validContext={validContext}
               blocked={!!storageError || externalChange}
               onSave={saveMessages}
+              onOpenCitation={(citation) => { void openCitation(citation); }}
             />
           ) : (
             <div className="flex min-h-56 flex-col items-center justify-center gap-3 text-center">
@@ -457,11 +469,13 @@ function StudyChat({
   validContext,
   blocked,
   onSave,
+  onOpenCitation,
 }: {
   thread: StudyThread;
   validContext: boolean;
   blocked: boolean;
   onSave: (id: string, messages: StudyThread["messages"]) => boolean;
+  onOpenCitation: (citation: CurriculumCitation) => void;
 }) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -490,7 +504,7 @@ function StudyChat({
         setText(prompt);
         return;
       }
-      onSave(thread.id, [...next, makeStudyMessage("assistant", result.text, "general")]);
+      onSave(thread.id, [...next, makeStudyMessage("assistant", result.text, result.source ?? "general", result.citations)]);
       if (result.incomplete) setError("وصل جزء من الإجابة فقط؛ يمكنك طلب إكمالها.");
     } catch {
       setError("تعذر إرسال السؤال. تحقق من تسجيل دخولك واتصالك؛ سؤالك محفوظ.");
@@ -530,7 +544,7 @@ function StudyChat({
               className={message.role === "user" ? "me-auto" : "ms-auto"}
             >
               <span className="text-[10px] text-muted-foreground">
-                {message.role === "assistant" ? (message.metadata.source === "general" ? "المساعد · إجابة ذكية عامة" : "المساعد · رد تجريبي سابق") : "أنت"} ·{" "}
+                {message.role === "assistant" ? (message.metadata.source === "curriculum" ? "المساعد · إجابة من الكتاب المدرسي" : message.metadata.source === "general" ? "المساعد · إجابة ذكية عامة" : "المساعد · رد تجريبي سابق") : "أنت"} ·{" "}
                 {new Date(message.metadata.createdAt).toLocaleTimeString("ar", {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -541,6 +555,16 @@ function StudyChat({
                   {message.parts.map((part) => part.text).join("\n")}
                 </MessageResponse>
               </MessageContent>
+              {!!message.metadata.citations?.length && (
+                <div className="flex flex-wrap gap-1.5" aria-label="مصادر الإجابة">
+                  {message.metadata.citations.map((citation, index) => (
+                    <Button key={`${citation.bookId}-${citation.page}`} variant="outline" size="sm" className="h-auto min-w-0 max-w-full whitespace-normal py-1 text-start text-xs" onClick={() => onOpenCitation(citation)}>
+                      <BookOpen className="size-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">المصدر {index + 1}: {citation.bookTitle} · صفحة {citation.page}</span>
+                    </Button>
+                  ))}
+                </div>
+              )}
               <MessageAction
                 label="نسخ الرسالة"
                 tooltip="نسخ الرسالة"

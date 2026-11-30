@@ -34,4 +34,5 @@ use the editor.
 - Demo responses must remain explicitly classified as demo, not curriculum extraction or live inference, because selecting a PDF does not establish access to its text.
 - Local study threads use dedicated /assistant/$threadId URLs and versioned browser storage with validated per-thread context and UIMessage text parts; this prevents history mixing and preserves reload restoration without cloud persistence.
 - Live study inference uses an authenticated server function with bounded validated history and server-verified catalog relationships; model calls and credentials never enter browser code.
-- Preserve legacy demo messages for display but exclude them from inference history; live answers are general knowledge until actual curriculum text is supplied.
+- Preserve legacy demo messages for display but exclude them from inference history.
+- Curriculum answers come only from pages retrieved from `curriculum_pages` (OCR text per book page) via `search_curriculum_pages`; citations are the retrieved book/page pairs, so the model cannot invent page references. Without matches, answers are labelled general knowledge.

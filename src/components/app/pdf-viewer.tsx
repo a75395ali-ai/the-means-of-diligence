@@ -6,7 +6,7 @@ import { drivePreview, driveDownload } from "@/lib/content";
 import { normalizeBookText } from "@/lib/education-rules";
 import { Button } from "@/components/ui/button";
 
-export type ReaderFile = { title: string; id?: string; url?: string; downloadUrl?: string };
+export type ReaderFile = { title: string; id?: string; url?: string; downloadUrl?: string; page?: number };
 export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose: () => void }) {
   useEffect(() => {
     if (!file) return;
@@ -27,16 +27,16 @@ export function PdfViewer({ file, onClose }: { file: ReaderFile | null; onClose:
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="إغلاق" title="إغلاق"><X /></Button>
         </div>
       </div>
-      {file.url ? <BookPages key={file.url} url={file.url} /> : <><div className="flex justify-end border-b border-border px-3 py-1"><Button asChild variant="link" size="sm"><a href={drivePreview(file.id ?? "")} target="_blank" rel="noreferrer"><ExternalLink />فتح الملف في نافذة مستقلة</a></Button></div><iframe title={file.title} src={drivePreview(file.id ?? "")} className="w-full flex-1 border-0" allow="autoplay" /></>}
+      {file.url ? <BookPages key={`${file.url}#${file.page ?? 1}`} url={file.url} initialPage={file.page} /> : <><div className="flex justify-end border-b border-border px-3 py-1"><Button asChild variant="link" size="sm"><a href={drivePreview(file.id ?? "")} target="_blank" rel="noreferrer"><ExternalLink />فتح الملف في نافذة مستقلة</a></Button></div><iframe title={file.title} src={drivePreview(file.id ?? "")} className="w-full flex-1 border-0" allow="autoplay" /></>}
     </div>
   );
 }
 
-function BookPages({ url }: { url: string }) {
+function BookPages({ url, initialPage = 1 }: { url: string; initialPage?: number | undefined }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState("");
-  const [page, setPage] = useState(1);
-  const [jump, setJump] = useState("1");
+  const [page, setPage] = useState(Math.max(1, Math.floor(initialPage)));
+  const [jump, setJump] = useState(String(Math.max(1, Math.floor(initialPage))));
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(700);
   const [rendering, setRendering] = useState(false);
@@ -58,7 +58,7 @@ function BookPages({ url }: { url: string }) {
       if (canceled) return;
       lib.GlobalWorkerOptions.workerSrc = workerUrl;
       task = lib.getDocument({ url, useSystemFonts: true });
-      return task.promise.then((doc) => { if (!canceled) setPdf(doc); });
+      return task.promise.then((doc) => { if (canceled) return; setPage((n) => Math.min(doc.numPages, n)); setJump((n) => String(Math.min(doc.numPages, Number(n) || 1))); setPdf(doc); });
     }).catch(() => { if (!canceled) setError("تعذر فتح ملف الكتاب. أعد المحاولة أو نزّل الملف الأصلي."); });
     return () => { canceled = true; searchRun.current++; void task?.destroy(); };
   }, [url]);

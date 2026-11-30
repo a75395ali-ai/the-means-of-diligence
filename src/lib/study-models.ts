@@ -87,10 +87,10 @@ export const studyInferenceSchema = z.object({
 export function studyInferenceHistory(messages: readonly {
   role: "user" | "assistant";
   parts: readonly { text: string }[];
-  metadata: { source?: "demo" | "general" | undefined };
+  metadata: { source?: "demo" | "general" | "curriculum" | undefined };
 }[]) {
   const history = messages
-    .filter((message) => message.role === "user" || message.metadata.source === "general")
+    .filter((message) => message.role === "user" || message.metadata.source === "general" || message.metadata.source === "curriculum")
     .map((message) => ({ role: message.role, text: message.parts.map((part) => part.text).join("\n").slice(0, 6000) }))
     .filter((message) => message.text.trim())
     .slice(-12);
@@ -144,3 +144,21 @@ export function demoStudyResponse(modelId: StudyModelId, hasSelectedMaterial: bo
     canModifySchedule: false,
   };
 }
+const SEARCH_STOP_WORDS = new Set(["ما", "ماذا", "هل", "كيف", "لماذا", "متى", "اين", "اذكر", "اشرح", "عرف", "وضح", "هي", "هو", "في", "من", "على", "الى", "عن", "مع", "هذا", "هذه", "ذلك", "التي", "الذي", "كان", "يكون", "بين", "لي", "او", "ثم", "the", "and", "what", "how", "why", "is", "are", "of", "to", "in"]);
+
+/** Search terms come only from the student's words; the database matches them against extracted book pages. */
+export function curriculumSearchTerms(text: string) {
+  const words = text.normalize("NFKC").toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .match(/[\u0621-\u064Aa-z0-9]+/g) ?? [];
+  const terms = words.map((word) => word.replace(/^(وال|بال|فال|كال|لل|ال)(?=.{2,})/, ""))
+    .filter((word) => word.length >= 3 && !SEARCH_STOP_WORDS.has(word));
+  return [...new Set(terms)].slice(0, 12);
+}
+
+export const curriculumCitationSchema = z.object({
+  bookId: z.string().uuid(),
+  bookTitle: z.string(),
+  page: z.number().int().positive(),
+});
+export type CurriculumCitation = z.infer<typeof curriculumCitationSchema>;

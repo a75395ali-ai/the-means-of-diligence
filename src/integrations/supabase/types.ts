@@ -14,6 +14,67 @@ export type Database = {
   }
   public: {
     Tables: {
+      curriculum_pages: {
+        Row: {
+          book_id: string
+          content: string
+          created_at: string
+          extraction_method: string
+          grade_id: string
+          id: string
+          page_number: number
+          search: unknown
+          subject_id: string
+          updated_at: string
+        }
+        Insert: {
+          book_id: string
+          content: string
+          created_at?: string
+          extraction_method?: string
+          grade_id: string
+          id?: string
+          page_number: number
+          search?: unknown
+          subject_id: string
+          updated_at?: string
+        }
+        Update: {
+          book_id?: string
+          content?: string
+          created_at?: string
+          extraction_method?: string
+          grade_id?: string
+          id?: string
+          page_number?: number
+          search?: unknown
+          subject_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curriculum_pages_book_id_fkey"
+            columns: ["book_id"]
+            isOneToOne: false
+            referencedRelation: "educational_pdfs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "curriculum_pages_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "curriculum_pages_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       educational_pdfs: {
         Row: {
           cover_url: string | null
@@ -870,6 +931,23 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: never; Returns: boolean }
+      normalize_ar: { Args: { _t: string }; Returns: string }
+      search_curriculum_pages: {
+        Args: {
+          _book_id: string
+          _grade_id: string
+          _limit?: number
+          _subject_id: string
+          _terms: string[]
+        }
+        Returns: {
+          book_id: string
+          book_title: string
+          content: string
+          page_number: number
+          rank: number
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "student"
