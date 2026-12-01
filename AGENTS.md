@@ -34,7 +34,7 @@ use the editor.
 - Demo responses must remain explicitly classified as demo, not curriculum extraction or live inference, because selecting a PDF does not establish access to its text.
 - Local study threads use dedicated /assistant/$threadId URLs and versioned browser storage with validated per-thread context and UIMessage text parts; this prevents history mixing and preserves reload restoration without cloud persistence.
 - Live study inference uses an authenticated server function with bounded validated history and server-verified catalog relationships; model calls and credentials never enter browser code.
-- Study answers call Google Gemini with the owner's GEMINI_API_KEY (OpenAI-compatible endpoint, fallback model on 5xx) so student questions do not spend Lovable credits.
+- Study answers call Groq (GROQ_API_KEY, openai/gpt-oss-120b then qwen/qwen3.8-27b; model ids verified against GET /v1/models) with Gemini (GEMINI_API_KEY) as last fallback, all via OpenAI-compatible endpoints, so student questions stay free and do not spend Lovable credits.
 - Preserve legacy demo messages for display but exclude them from inference history.
 - Curriculum answers come only from pages retrieved from `curriculum_pages` (OCR text per book page) via `search_curriculum_pages`; citations are the retrieved book/page pairs, so the model cannot invent page references. Without matches, answers are labelled general knowledge.
 - Whole app is gated client-side in __root AuthGate (session lives in browser storage); only /auth and /reset-password are public. Server functions keep their own auth checks.
