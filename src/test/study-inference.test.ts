@@ -3,6 +3,18 @@ import { studyInferenceHistory, studyInferenceSchema } from "@/lib/study-models"
 import { makeStudyMessage } from "@/lib/study-threads";
 
 describe("حماية سياق الإجابات الحقيقية", () => {
+  it("يحافظ على خطوات الرياضيات العربية والرموز الأصلية في سجل السؤال التالي", () => {
+    const solution = "نقسم الطرفين على ٢: \\(2x = 8\\) ثم \\(x = 4\\). إذن قيمة المجهول س هي ٤.";
+    expect(studyInferenceHistory([
+      makeStudyMessage("user", "حل المعادلة 2x = 8 بالعربية"),
+      makeStudyMessage("assistant", solution, "general"),
+      makeStudyMessage("user", "لماذا قسمت على ٢؟"),
+    ])).toEqual([
+      { role: "user", text: "حل المعادلة 2x = 8 بالعربية" },
+      { role: "assistant", text: solution },
+      { role: "user", text: "لماذا قسمت على ٢؟" },
+    ]);
+  });
   it("يستبعد الرد التجريبي ولا يستبعد السؤال أو الإجابة الحقيقية", () => {
     expect(studyInferenceHistory([
       makeStudyMessage("assistant", "قالب", "demo"),
