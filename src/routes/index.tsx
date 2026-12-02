@@ -3,6 +3,7 @@ import { Flame, Clock, ChevronLeft, BookOpen, FileText, Sparkles, CheckCircle2, 
 import { PlannerAccess, usePlanner } from "@/components/app/planner-access";
 import { Button } from "@/components/ui/button";
 import { todayDate } from "@/lib/planner-models";
+import { useProfile } from "@/lib/auth";
 import { GRADES, SAMPLE_STUDENT } from "@/lib/sample-data";
 import { Progress, SampleBadge } from "@/components/app/ui";
 
@@ -27,21 +28,24 @@ function GuestHome() {
 
 function Home({ userId }: { userId: string }) {
   const { data, mutation } = usePlanner(userId);
+  const { data: profile } = useProfile(userId);
+  const studentName = profile?.full_name?.trim() || "الطالب";
+  const firstName = studentName.split(/\s+/)[0] ?? "";
+  const studentGrade = profile?.grades?.name_ar ?? GRADES.find((g) => g.id === SAMPLE_STUDENT.grade)?.name;
   const tasks = data.tasks.filter(t => t.scheduled_date === todayDate()).map(t => ({ id: t.id, done: t.is_completed, title: t.title_ar, subject: data.subjects.find(s => s.id === t.subject_id)?.title_ar ?? "", time: t.scheduled_time }));
   const toggle = (id: string) => { const task = tasks.find(t => t.id === id); if (task) mutation.mutate({ action: "complete", id, completed: !task.done }); };
   const done = tasks.filter((t) => t.done).length;
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const grade = GRADES.find((g) => g.id === SAMPLE_STUDENT.grade);
   return (
     <div className="space-y-5">
       <section className="relative overflow-hidden rounded-3xl bg-hero p-5 text-primary-foreground shadow-elevated">
         <div className="absolute -left-10 -top-10 size-40 rounded-full bg-secondary/30 blur-2xl" />
         <div className="relative flex items-center gap-4">
-          <div className="grid size-14 place-items-center rounded-2xl bg-primary-foreground/15 font-display text-xl font-bold">ط</div>
+          <div className="grid size-14 place-items-center rounded-2xl bg-primary-foreground/15 font-display text-xl font-bold">{firstName.slice(0, 1)}</div>
           <div className="flex-1">
             <p className="text-sm opacity-80">أهلاً بعودتك 👋</p>
-            <h1 className="text-xl font-bold">{SAMPLE_STUDENT.name}</h1>
-            <p className="text-xs opacity-80">{grade?.name} · {SAMPLE_STUDENT.school}</p>
+            <h1 className="text-xl font-bold">{studentName}</h1>
+            <p className="text-xs opacity-80">{studentGrade}</p>
           </div>
           <div className="flex flex-col items-center rounded-2xl bg-primary-foreground/15 px-3 py-2">
             <Flame className="size-5 text-warning" /><span className="text-sm font-bold">{SAMPLE_STUDENT.streak}</span><span className="text-[10px] opacity-80">أيام</span>
