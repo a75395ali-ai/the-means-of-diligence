@@ -27,6 +27,7 @@ export type Database = {
           subject_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           book_id: string
           content: string
@@ -35,7 +36,7 @@ export type Database = {
           grade_id: string
           id?: string
           page_number: number
-          search?: unknown
+          search?: never
           subject_id: string
           updated_at?: string
         }
@@ -47,7 +48,7 @@ export type Database = {
           grade_id?: string
           id?: string
           page_number?: number
-          search?: unknown
+          search?: never
           subject_id?: string
           updated_at?: string
         }
@@ -94,6 +95,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           cover_url?: string | null
           created_at?: string
@@ -172,6 +174,7 @@ export type Database = {
           question_id: string
           user_answer: string | null
         }
+        ComputedFields: never
         Insert: {
           answered_at?: string
           attempt_id: string
@@ -225,6 +228,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           answered_count?: number
           client_updated_at?: string | null
@@ -287,6 +291,7 @@ export type Database = {
           question_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           correct_answer: string
           created_at?: string
@@ -338,6 +343,7 @@ export type Database = {
           title_ar: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_minutes?: number | null
@@ -388,6 +394,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -420,6 +427,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_updated_at?: string | null
           completed_at?: string | null
@@ -475,6 +483,7 @@ export type Database = {
           unit_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           estimated_minutes?: number
@@ -507,6 +516,36 @@ export type Database = {
           },
         ]
       }
+      planner_settings: {
+        Row: {
+          revision: number
+          settings: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          revision?: number
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          revision?: number
+          settings?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planner_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -516,10 +555,11 @@ export type Database = {
           grade_id: string | null
           id: string
           phone: string | null
-          preferences: Json
+          preferences: NonNullable<Json>
           school_name: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -528,7 +568,7 @@ export type Database = {
           grade_id?: string | null
           id: string
           phone?: string | null
-          preferences?: Json
+          preferences?: NonNullable<Json>
           school_name?: string | null
           updated_at?: string
         }
@@ -540,7 +580,7 @@ export type Database = {
           grade_id?: string | null
           id?: string
           phone?: string | null
-          preferences?: Json
+          preferences?: NonNullable<Json>
           school_name?: string | null
           updated_at?: string
         }
@@ -566,6 +606,7 @@ export type Database = {
           task_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           adjusted_at?: string
           created_at?: string
@@ -619,6 +660,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_updated_at?: string | null
           created_at?: string
@@ -676,6 +718,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_updated_at?: string | null
           created_at?: string
@@ -723,12 +766,16 @@ export type Database = {
           lesson_id: string | null
           local_id: string | null
           plan_id: string
+          planner_mode: string
           scheduled_date: string
+          scheduled_time: string
+          subject_id: string | null
           sync_status: string
           title_ar: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_updated_at?: string | null
           completed_at?: string | null
@@ -739,7 +786,10 @@ export type Database = {
           lesson_id?: string | null
           local_id?: string | null
           plan_id: string
+          planner_mode?: string
           scheduled_date: string
+          scheduled_time?: string
+          subject_id?: string | null
           sync_status?: string
           title_ar: string
           updated_at?: string
@@ -755,7 +805,10 @@ export type Database = {
           lesson_id?: string | null
           local_id?: string | null
           plan_id?: string
+          planner_mode?: string
           scheduled_date?: string
+          scheduled_time?: string
+          subject_id?: string | null
           sync_status?: string
           title_ar?: string
           updated_at?: string
@@ -777,6 +830,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "study_tasks_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "study_tasks_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
@@ -795,6 +855,7 @@ export type Database = {
           title_ar: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           grade_id: string
@@ -832,6 +893,7 @@ export type Database = {
           pdf_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           id?: string
@@ -874,6 +936,7 @@ export type Database = {
           unit_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -906,6 +969,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -923,6 +987,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_planner_schedule: {
+        Args: { _revision: number; _rows: Json }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -930,7 +998,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       normalize_ar: { Args: { _t: string }; Returns: string }
       search_curriculum_pages: {
         Args: {

@@ -1,16 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Flame, Clock, ChevronLeft, BookOpen, FileText, Sparkles, CheckCircle2, Circle } from "lucide-react";
-import { useTasks } from "@/lib/store";
+import { PlannerAccess, usePlanner } from "@/components/app/planner-access";
+import { Button } from "@/components/ui/button";
+import { todayDate } from "@/lib/planner-models";
 import { GRADES, SAMPLE_STUDENT } from "@/lib/sample-data";
 import { Progress, SampleBadge } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "الرئيسية | وسيلة الاجتهاد" }, { name: "description", content: "لوحة الطالب: التقدم اليومي والمهام الدراسية القادمة" }, { property: "og:title", content: "الرئيسية | وسيلة الاجتهاد" }, { property: "og:description", content: "لوحة الطالب: التقدم اليومي والمهام الدراسية القادمة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: Home,
+  component: () => <PlannerAccess>{userId => <Home userId={userId} />}</PlannerAccess>,
 });
 
-function Home() {
-  const { tasks, toggle } = useTasks();
+function Home({ userId }: { userId: string }) {
+  const { data, mutation } = usePlanner(userId);
+  const tasks = data.tasks.filter(t => t.scheduled_date === todayDate()).map(t => ({ id: t.id, done: t.is_completed, title: t.title_ar, subject: data.subjects.find(s => s.id === t.subject_id)?.title_ar ?? "", time: t.scheduled_time }));
+  const toggle = (id: string) => { const task = tasks.find(t => t.id === id); if (task) mutation.mutate({ action: "complete", id, completed: !task.done }); };
   const done = tasks.filter((t) => t.done).length;
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const grade = GRADES.find((g) => g.id === SAMPLE_STUDENT.grade);
@@ -47,15 +51,15 @@ function Home() {
 
       <section className="card-surface p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-bold">المهام القادمة <SampleBadge /></h2>
+          <h2 className="flex items-center gap-2 font-bold">المهام القادمة</h2>
           <Link to="/planner" className="flex items-center text-sm font-medium text-secondary">الكل <ChevronLeft className="size-4" /></Link>
         </div>
         <ul className="divide-y divide-border">
           {tasks.slice(0, 4).map((t) => (
             <li key={t.id} className="flex items-center gap-3 py-3">
-              <button onClick={() => toggle(t.id)} aria-label="تبديل الحالة">
+              <Button disabled={mutation.isPending} variant="ghost" size="icon" onClick={() => toggle(t.id)} aria-label="تبديل الحالة">
                 {t.done ? <CheckCircle2 className="size-6 text-success" /> : <Circle className="size-6 text-muted-foreground" />}
-              </button>
+              </Button>
               <div className="flex-1">
                 <p className={t.done ? "text-sm font-medium text-muted-foreground line-through" : "text-sm font-medium"}>{t.title}</p>
                 <p className="text-xs text-muted-foreground">{t.subject}</p>

@@ -78,6 +78,20 @@
       "when": 1796059993813,
       "tag": "0010_textbook_files_server_signed_only",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796213543885,
+      "tag": "0011_student_planner_workspace",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796214030614,
+      "tag": "0012_planner_adjustment_source",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Route matching does not render PDFs; isolate the browser-only PDF worker.
+vi.mock("@/components/app/pdf-viewer", () => ({ PdfViewer: () => null }));
 
 import { routeTree } from "@/routeTree.gen";
 

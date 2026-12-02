@@ -1,54 +1,65 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { CheckCircle2, Circle, Plus, Trash2, Clock } from "lucide-react";
-import { useTasks } from "@/lib/store";
-import { SUBJECTS } from "@/lib/sample-data";
-import { PageHeader, Progress, SampleBadge } from "@/components/app/ui";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Circle, Plus, Trash2, Clock, Sparkles, PenLine, CalendarDays, RotateCcw, Award } from "lucide-react";
+import { PageHeader } from "@/components/app/ui";
+import { Button } from "@/components/ui/button";
+import { PlannerAccess, usePlanner } from "@/components/app/planner-access";
+import { dayNames, todayDate, settingsSchema, manualTaskSchema, type PlannerSettings } from "@/lib/planner-models";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/planner")({
-  head: () => ({ meta: [{ title: "جدولي الدراسي | وسيلة الاجتهاد" }, { name: "description", content: "خطط مهامك الدراسية اليومية وتابع إنجازها" }, { property: "og:title", content: "جدولي الدراسي | وسيلة الاجتهاد" }, { property: "og:description", content: "خطط مهامك الدراسية اليومية وتابع إنجازها" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: Planner,
+  head: () => ({ meta: [{ title: "جدولي الدراسي | وسيلة الاجتهاد" }, { name: "description", content: "جدول يدوي وذكي يناسب وقت المذاكرة وجدول المدرسة والاختبارات" }, { property: "og:title", content: "جدولي الدراسي | وسيلة الاجتهاد" }, { property: "og:description", content: "نظّم مهامك وتابع الإنجازات وأعد توزيع المتأخرات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  component: () => <PlannerAccess>{userId => <Planner userId={userId} />}</PlannerAccess>,
 });
-
-function Planner() {
-  const { tasks, toggle, add, remove } = useTasks();
-  const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState<string>(SUBJECTS[4]!.name);
-  const [time, setTime] = useState("17:00");
-  const done = tasks.filter((t) => t.done).length;
-  const minutes = tasks.filter((t) => t.done).reduce((a, t) => a + t.minutes, 0);
-  const sorted = [...tasks].sort((a, b) => a.time.localeCompare(b.time));
-  return (
-    <div>
-      <PageHeader title="جدولي الدراسي" subtitle={new Date().toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long" })} action={<SampleBadge />} />
-      <div className="mb-5 grid grid-cols-3 gap-3">
-        {[["المهام", tasks.length], ["منجزة", done], ["دقائق", minutes]].map(([l, v]) => (
-          <div key={l} className="card-surface p-3 text-center"><p className="font-display text-2xl font-bold text-primary">{v}</p><p className="text-xs text-muted-foreground">{l}</p></div>
-        ))}
-      </div>
-      <Progress value={tasks.length ? (done / tasks.length) * 100 : 0} className="mb-5" />
-      <form onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; add({ title: title.trim(), subject, time, minutes: 30 }); setTitle(""); }}
-        className="card-surface mb-5 grid gap-2 p-3 sm:grid-cols-[1fr_auto_auto_auto]">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="أضف مهمة جديدة..." className="rounded-xl border border-input bg-background px-3 py-2.5 text-sm" />
-        <select value={subject} onChange={(e) => setSubject(e.target.value)} className="rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
-          {SUBJECTS.map((s) => <option key={s.id}>{s.name}</option>)}
-        </select>
-        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-xl border border-input bg-background px-3 py-2.5 text-sm" />
-        <button className="flex items-center justify-center gap-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-soft"><Plus className="size-4" />إضافة</button>
-      </form>
-      <ol className="relative space-y-3 border-r-2 border-dashed border-border pr-5">
-        {sorted.map((t) => (
-          <li key={t.id} className="card-surface relative flex items-center gap-3 p-4">
-            <span className={t.done ? "absolute -right-[29px] size-3.5 rounded-full bg-success ring-4 ring-background" : "absolute -right-[29px] size-3.5 rounded-full bg-secondary ring-4 ring-background"} />
-            <button onClick={() => toggle(t.id)} aria-label="تبديل الحالة">{t.done ? <CheckCircle2 className="size-6 text-success" /> : <Circle className="size-6 text-muted-foreground" />}</button>
-            <div className="flex-1">
-              <p className={t.done ? "font-medium text-muted-foreground line-through" : "font-medium"}>{t.title}</p>
-              <p className="flex items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">{t.subject}</span><Clock className="size-3" />{t.time} · {t.minutes} د</p>
-            </div>
-            <button onClick={() => remove(t.id)} aria-label="حذف" className="text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
-          </li>
-        ))}
-      </ol>
+const field = "min-w-0 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
+function Planner({ userId }: { userId: string }) {
+  const { data, mutation } = usePlanner(userId);
+  const [mode, setMode] = useState<"manual" | "smart">("manual"), [events, setEvents] = useState(false);
+  const [settings, setSettings] = useState<PlannerSettings>(data.settings);
+  const [title, setTitle] = useState(""), [subjectId, setSubjectId] = useState(data.subjects[0]?.id ?? "");
+  const [date, setDate] = useState(todayDate()), [time, setTime] = useState("17:00"), [minutes, setMinutes] = useState(30);
+  const [examSubject, setExamSubject] = useState(data.subjects[0]?.id ?? ""), [examDate, setExamDate] = useState(todayDate()), [topic, setTopic] = useState("");
+  const attempted = useRef(false), busy = mutation.isPending;
+  const active = data.tasks.filter(t => !t.is_completed);
+  const overdue = active.filter(t => t.planner_mode === "smart" && (t.scheduled_date < todayDate() || t.scheduled_time === "00:00"));
+  useEffect(() => {
+    if (!attempted.current && overdue.length && settingsSchema.safeParse(data.settings).success && (data.settings.school.some(d => d.subjectIds.length) || data.settings.exams.length)) {
+      attempted.current = true;
+      mutation.mutate({ action: "generate", today: todayDate() });
+    }
+  }, [overdue.length, data.settings, mutation]);
+  async function saveAndGenerate() {
+    const parsed = settingsSchema.safeParse(settings);
+    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "راجع أوقات المذاكرة"); return; }
+    try { await mutation.mutateAsync({ action: "save", settings: parsed.data }); await mutation.mutateAsync({ action: "generate", today: todayDate() }); } catch { /* The mutation displays the error. */ }
+  }
+  const shown = active.filter(t => t.planner_mode === mode).sort((a,b) => `${a.scheduled_date}${a.scheduled_time}`.localeCompare(`${b.scheduled_date}${b.scheduled_time}`));
+  return <div className="space-y-5">
+    <PageHeader title="جدولي الدراسي" subtitle={new Date().toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long" })} action={<Button asChild variant="ghost" size="icon" title="إنجازاتي"><Link to="/progress" aria-label="إنجازاتي"><Award /></Link></Button>} />
+    <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="نوع الجدول">
+      <Button role="tab" aria-selected={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} className="h-12" onClick={() => setMode("manual")}><PenLine />الجدول اليدوي</Button>
+      <Button role="tab" aria-selected={mode === "smart"} variant={mode === "smart" ? "default" : "outline"} className="h-12" onClick={() => setMode("smart")}><Sparkles />الجدول الذكي</Button>
     </div>
-  );
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+      <p className="text-sm text-muted-foreground">{active.length} مهام قادمة · {data.tasks.filter(t => t.is_completed).length} منجزة</p>
+      <Button variant={events ? "secondary" : "outline"} onClick={() => { setEvents(!events); if (!events) setMode("smart"); }} aria-expanded={events}><CalendarDays />الحياة اليومية والاختبارات</Button>
+    </div>
+    {mode === "manual" && <form className="grid gap-3" onSubmit={async e => { e.preventDefault(); const parsed = manualTaskSchema.safeParse({ title, subjectId, date, time, minutes }); if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "راجع بيانات المهمة"); return; } try { await mutation.mutateAsync({ action: "add", task: parsed.data }); setTitle(""); } catch { /* Displayed by mutation. */ } }}>
+      <h2 className="font-bold">مهمة جديدة</h2>
+      <label className="space-y-1 text-sm">المهمة<input required minLength={2} maxLength={200} className={field} value={title} onChange={e => setTitle(e.target.value)} placeholder="مراجعة الدرس أو حل التمارين" /></label>
+      <div className="grid grid-cols-2 gap-3"><label className="space-y-1 text-sm">المادة<select className={field} value={subjectId} onChange={e => setSubjectId(e.target.value)}>{data.subjects.map(s => <option key={s.id} value={s.id}>{s.title_ar}</option>)}</select></label><label className="space-y-1 text-sm">التاريخ<input required type="date" className={field} value={date} onChange={e => setDate(e.target.value)} /></label></div>
+      <div className="grid grid-cols-2 gap-3"><label className="space-y-1 text-sm">الوقت<input type="time" required className={field} value={time} onChange={e => setTime(e.target.value)} /></label><label className="space-y-1 text-sm">المدة بالدقائق<input type="number" required min={10} max={180} className={field} value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label></div>
+      <Button disabled={busy || !subjectId} type="submit" className="justify-self-start"><Plus />إضافة المهمة</Button>
+    </form>}
+    {mode === "smart" && <section className="space-y-4">
+      <h2 className="font-bold">جدول المدرسة</h2>
+      <div className="space-y-3">{dayNames.map((name, day) => <fieldset key={day} className="border-b border-border pb-3"><legend className="mb-2 text-sm font-medium">{name}</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{data.subjects.map(s => <label key={s.id} className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-secondary" checked={settings.school.find(d => d.day === day)?.subjectIds.includes(s.id) ?? false} onChange={e => setSettings(prev => ({ ...prev, school: prev.school.map(d => d.day === day ? { ...d, subjectIds: e.target.checked ? [...d.subjectIds, s.id] : d.subjectIds.filter(id => id !== s.id) } : d) }))} />{s.title_ar}</label>)}</div></fieldset>)}</div>
+      <h2 className="pt-2 font-bold">وقت المذاكرة المتاح</h2>
+      <div className="space-y-2">{settings.availability.map(d => <div key={d.day} className="grid grid-cols-[minmax(85px,1fr)_1fr_1fr] items-end gap-2"><label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-secondary" checked={d.enabled} onChange={e => setSettings(p => ({ ...p, availability: p.availability.map(a => a.day === d.day ? { ...a, enabled: e.target.checked } : a) }))} />{dayNames[d.day]}</label>{(["start", "end"] as const).map(key => <label key={key} className="text-xs text-muted-foreground">{key === "start" ? "من" : "إلى"}<input aria-label={`${dayNames[d.day]} ${key === "start" ? "بداية المذاكرة" : "نهاية المذاكرة"}`} type="time" disabled={!d.enabled} className={field} value={d[key]} onChange={e => setSettings(p => ({ ...p, availability: p.availability.map(a => a.day === d.day ? { ...a, [key]: e.target.value } : a) }))} /></label>)}</div>)}</div>
+      {events && <section className="space-y-3 border-y border-border py-4"><h2 className="font-bold">مواعيد اختباراتي</h2><div className="grid grid-cols-2 gap-3"><label className="text-sm">مادة الاختبار<select className={field} value={examSubject} onChange={e => setExamSubject(e.target.value)}>{data.subjects.map(s => <option key={s.id} value={s.id}>{s.title_ar}</option>)}</select></label><label className="text-sm">موعد الاختبار<input type="date" min={todayDate()} className={field} value={examDate} onChange={e => setExamDate(e.target.value)} /></label></div><label className="block text-sm">الدروس المطلوبة<input className={field} maxLength={200} value={topic} onChange={e => setTopic(e.target.value)} /></label><Button variant="outline" disabled={!examSubject || !examDate || settings.exams.length >= 30} onClick={() => { setSettings(p => ({ ...p, exams: [...p.exams, { id: crypto.randomUUID(), subjectId: examSubject, date: examDate, topic }] })); setTopic(""); }}><Plus />إضافة موعد اختبار</Button><ul className="divide-y divide-border">{settings.exams.map(exam => <li key={exam.id} className="flex items-center justify-between gap-2 py-2 text-sm"><span>{data.subjects.find(s => s.id === exam.subjectId)?.title_ar} · {exam.date} {exam.topic}</span><Button variant="ghost" size="icon" title="حذف موعد الاختبار" aria-label="حذف موعد الاختبار" onClick={() => setSettings(p => ({ ...p, exams: p.exams.filter(e => e.id !== exam.id) }))}><Trash2 /></Button></li>)}</ul></section>}
+      <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={saveAndGenerate}><Sparkles />{busy ? "جارٍ تجهيز الجدول…" : "حفظ وإنشاء الجدول"}</Button><Button variant="outline" disabled={busy} onClick={() => mutation.mutate({ action: "generate", today: todayDate() })}><RotateCcw />إعادة توزيع المهام</Button></div>
+    </section>}
+    {overdue.length > 0 && <p role="status" className="border-r-4 border-warning bg-warning/10 p-3 text-sm">{overdue.length} مهام متأخرة أو تحتاج وقتاً إضافياً</p>}
+    <section className="space-y-3 border-t border-border pt-5"><h2 className="font-bold">المهام القادمة</h2>{!shown.length && <p className="py-6 text-center text-sm text-muted-foreground">لا توجد مهام في هذا الجدول</p>}<ol className="space-y-3">{shown.map(t => <li key={t.id} className="flex items-center gap-3 rounded-md border border-border bg-card p-3"><Button disabled={busy} variant="ghost" size="icon" title="إنجاز المهمة" aria-label={`إنجاز ${t.title_ar}`} onClick={() => mutation.mutate({ action: "complete", id: t.id, completed: true })}><Circle className="text-secondary" /></Button><div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{t.title_ar}</p><p className="mt-1 text-xs text-muted-foreground">{data.subjects.find(s => s.id === t.subject_id)?.title_ar} · {t.scheduled_date}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock className="size-3" />{t.scheduled_time === "00:00" ? "بانتظار وقت متاح" : t.scheduled_time} · {t.estimated_minutes} دقيقة</p></div><Button disabled={busy} variant="ghost" size="icon" title="حذف المهمة" aria-label={`حذف ${t.title_ar}`} onClick={() => { if (window.confirm("هل تريد حذف هذه المهمة؟")) mutation.mutate({ action: "delete", id: t.id }); }}><Trash2 className="text-muted-foreground" /></Button></li>)}</ol></section>
+  </div>;
 }

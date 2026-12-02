@@ -39,3 +39,8 @@ use the editor.
 - Curriculum answers come only from pages retrieved from `curriculum_pages` (OCR text per book page) via `search_curriculum_pages`; citations are the retrieved book/page pairs, so the model cannot invent page references. Without matches, answers are labelled general knowledge.
 - Whole app is gated client-side in __root AuthGate (session lives in browser storage); only /auth and /reset-password are public. Server functions keep their own auth checks.
 - PWA: manifest in public/manifest.webmanifest; vite-plugin-pwa generateSW (/sw.js, NetworkFirst navigations) registered only from src/lib/pwa.ts, which refuses dev/iframe/Lovable preview hosts so previews never get stale caches. Books stay online (signed private URLs).
+
+## Study planner
+- Planner settings and tasks belong to authenticated students; shared client queries are keyed by user ID and run only after browser session readiness.
+- AI prioritizes validated task IDs on the server; deterministic placement enforces availability, manual-task reservations, breaks and exam deadlines so model output cannot expand time or discard tasks.
+- Schedule commits use an owner-scoped, security-invoker transaction with a revision check; overflow stays visible and automatic overdue redistribution runs on opening the planner online, not while the app is closed.
