@@ -41,6 +41,7 @@ use the editor.
 - PWA: manifest in public/manifest.webmanifest; vite-plugin-pwa generateSW (/sw.js, NetworkFirst navigations) registered only from src/lib/pwa.ts, which refuses dev/iframe/Lovable preview hosts so previews never get stale caches. Books stay online (signed private URLs).
 
 ## Study planner
+- Render the homepage welcome and section links outside PlannerAccess; only personal progress and tasks wait for account readiness, so visitors see the homepage immediately.
 - Planner settings and tasks belong to authenticated students; shared client queries are keyed by user ID and run only after browser session readiness.
 - AI prioritizes validated task IDs on the server; deterministic placement enforces availability, manual-task reservations, breaks and exam deadlines so model output cannot expand time or discard tasks.
 - Schedule commits use an owner-scoped, security-invoker transaction with a revision check; overflow stays visible and automatic overdue redistribution runs on opening the planner online, not while the app is closed.
