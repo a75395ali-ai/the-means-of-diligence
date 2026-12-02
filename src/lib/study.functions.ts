@@ -1,21 +1,21 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { STUDY_MODELS, curriculumSearchTerms, studyInferenceSchema, type CurriculumCitation } from "./study-models";
 
 export const answerStudyQuestion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => studyInferenceSchema.parse(input))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
+    // Open to visitors without sign-in; reads only public curriculum data.
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const [grade, subject] = await Promise.all([
-      context.supabase.from("grades").select("id,name_ar").eq("id", data.context.gradeId).maybeSingle(),
-      context.supabase.from("subjects").select("id,title_ar,grade_id").eq("id", data.context.subjectId).maybeSingle(),
+      db.from("grades").select("id,name_ar").eq("id", data.context.gradeId).maybeSingle(),
+      db.from("subjects").select("id,title_ar,grade_id").eq("id", data.context.subjectId).maybeSingle(),
     ]);
     if (grade.error || subject.error || !grade.data || !subject.data || subject.data.grade_id !== grade.data.id) {
       return { error: "اختر صفاً ومادة متوافقين ثم أعد المحاولة." };
     }
     let bookTitle = "لا يوجد كتاب محدد";
     if (data.context.bookId) {
-      const book = await context.supabase.from("educational_pdfs").select("title_ar,grade_id,subject_id")
+      const book = await db.from("educational_pdfs").select("title_ar,grade_id,subject_id")
         .eq("id", data.context.bookId).maybeSingle();
       if (book.error || !book.data || book.data.grade_id !== grade.data.id || book.data.subject_id !== subject.data.id) {
         return { error: "الكتاب المحدد لا ينتمي إلى الصف والمادة الحاليين." };
@@ -24,7 +24,7 @@ export const answerStudyQuestion = createServerFn({ method: "POST" })
     }
     const question = data.messages.at(-1)?.text ?? "";
     const terms = curriculumSearchTerms(`${question} ${data.context.topic}`);
-    const found = terms.length ? await context.supabase.rpc("search_curriculum_pages", {
+    const found = terms.length ? await db.rpc("search_curriculum_pages", {
       _grade_id: grade.data.id, _subject_id: subject.data.id, _book_id: data.context.bookId ?? (null as unknown as string), _terms: terms, _limit: 4,
     }) : { data: [], error: null };
     if (found.error) console.error("Curriculum search failed", { code: found.error.code });

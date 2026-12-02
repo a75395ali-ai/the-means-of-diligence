@@ -8,8 +8,22 @@ import { Progress, SampleBadge } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "الرئيسية | وسيلة الاجتهاد" }, { name: "description", content: "لوحة الطالب: التقدم اليومي والمهام الدراسية القادمة" }, { property: "og:title", content: "الرئيسية | وسيلة الاجتهاد" }, { property: "og:description", content: "لوحة الطالب: التقدم اليومي والمهام الدراسية القادمة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: () => <PlannerAccess>{userId => <Home userId={userId} />}</PlannerAccess>,
+  component: () => <PlannerAccess guest={<GuestHome />}>{userId => <Home userId={userId} />}</PlannerAccess>,
 });
+
+function GuestHome() {
+  return (
+    <div className="space-y-4 py-6">
+      <h1 className="text-2xl font-bold">مرحباً بك في وسيلة الاجتهاد</h1>
+      <p className="text-muted-foreground">تصفح المناهج واسأل المساعد الذكي مباشرة دون حساب.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link to="/curriculum" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 font-medium"><BookOpen className="size-5 shrink-0 text-secondary" /> المناهج الدراسية</Link>
+        <Link to="/assistant" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 font-medium"><Sparkles className="size-5 shrink-0 text-secondary" /> المساعد الذكي</Link>
+      </div>
+      <p className="text-sm text-muted-foreground">الجدول الدراسي والإنجازات تحتاج <Link to="/auth" className="text-primary underline">تسجيل الدخول</Link> لحفظها في حسابك.</p>
+    </div>
+  );
+}
 
 function Home({ userId }: { userId: string }) {
   const { data, mutation } = usePlanner(userId);

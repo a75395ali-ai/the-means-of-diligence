@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useAuthUser } from "@/lib/auth";
 import { answerStudyQuestion } from "@/lib/study.functions";
 import {
   BookOpen,
@@ -480,7 +479,6 @@ function StudyChat({
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const { user, ready: authReady } = useAuthUser();
   const answer = useServerFn(answerStudyQuestion);
   const pending = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -489,7 +487,7 @@ function StudyChat({
   }, []);
   async function send(input: string) {
     const prompt = input.trim();
-    if (!prompt || pending.current || blocked || !validContext || !user) return;
+    if (!prompt || pending.current || blocked || !validContext) return;
     const next = [...thread.messages, makeStudyMessage("user", prompt)];
     if (!onSave(thread.id, next)) return;
     pending.current = true;
@@ -507,7 +505,7 @@ function StudyChat({
       onSave(thread.id, [...next, makeStudyMessage("assistant", result.text, result.source ?? "general", result.citations)]);
       if (result.incomplete) setError("وصل جزء من الإجابة فقط؛ يمكنك طلب إكمالها.");
     } catch {
-      setError("تعذر إرسال السؤال. تحقق من تسجيل دخولك واتصالك؛ سؤالك محفوظ.");
+      setError("تعذر إرسال السؤال. تحقق من اتصالك؛ سؤالك محفوظ.");
       setText(prompt);
     } finally {
       pending.current = false;
@@ -523,12 +521,6 @@ function StudyChat({
           ذكاء اصطناعي
         </span>
       </div>
-      {authReady && !user && (
-        <div className="flex flex-wrap items-center gap-2 border-s-2 border-secondary ps-3 text-sm">
-          <span>سجّل الدخول للحصول على إجابات حقيقية؛ محادثاتك السابقة باقية.</span>
-          <Button asChild variant="outline" size="sm"><Link to="/auth">تسجيل الدخول</Link></Button>
-        </div>
-      )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Conversation className="h-[360px] min-h-64 rounded-lg border border-border bg-card sm:h-[460px]">
         <ConversationContent className="gap-5 p-3 sm:p-4">
@@ -596,7 +588,7 @@ function StudyChat({
             variant="outline"
             size="sm"
             className="shrink-0"
-            disabled={loading || blocked || !validContext || !user}
+            disabled={loading || blocked || !validContext}
             onClick={() => { void send(action.label); }}
           >
             {action.label}
@@ -611,7 +603,7 @@ function StudyChat({
           maxLength={6000}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          disabled={blocked || !validContext || !user || loading}
+          disabled={blocked || !validContext || loading}
           className="min-h-20 text-sm"
         />
         <PromptInputFooter className="justify-between">
@@ -622,7 +614,7 @@ function StudyChat({
             aria-label="إرسال"
             title="إرسال"
             status={loading ? "submitted" : "ready"}
-            disabled={loading || blocked || !validContext || !user || !text.trim()}
+            disabled={loading || blocked || !validContext || !text.trim()}
             className="shrink-0"
           >
             {!loading && <Send className="size-4" />}

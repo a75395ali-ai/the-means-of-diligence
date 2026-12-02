@@ -92,6 +92,13 @@
       "when": 1796214030614,
       "tag": "0012_planner_adjustment_source",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796216387065,
+      "tag": "0013_open_curriculum_to_guests",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { Component, Suspense, type ReactNode } from "react";
-import { ClientOnly } from "@tanstack/react-router";
+import { ClientOnly, Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -14,13 +14,15 @@ class PlannerError extends Component<{ children: ReactNode }, { failed: boolean 
   static getDerivedStateFromError() { return { failed: true }; }
   override render() { return this.state.failed ? <div role="alert" className="space-y-3 py-12 text-center"><p>تعذر تحميل جدولك. تحقق من الاتصال.</p><Button onClick={() => window.location.reload()}>إعادة المحاولة</Button></div> : this.props.children; }
 }
-function Access({ children }: { children: (userId: string) => ReactNode }) {
+const SignInPrompt = () => <div className="space-y-3 py-12 text-center"><p className="text-muted-foreground">هذه الميزة شخصية وتحفظ في حسابك؛ سجّل الدخول لاستخدامها.</p><Link to="/auth" className="inline-block rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">تسجيل الدخول</Link></div>;
+function Access({ children, guest }: { children: (userId: string) => ReactNode; guest?: ReactNode }) {
   const { user, ready } = useAuthUser();
-  if (!ready || !user) return <Loading />;
+  if (!ready) return <Loading />;
+  if (!user) return <>{guest ?? <SignInPrompt />}</>;
   return <PlannerError key={user.id}><Suspense fallback={<Loading />}>{children(user.id)}</Suspense></PlannerError>;
 }
-export function PlannerAccess({ children }: { children: (userId: string) => ReactNode }) {
-  return <ClientOnly fallback={<Loading />}><Access>{children}</Access></ClientOnly>;
+export function PlannerAccess({ children, guest }: { children: (userId: string) => ReactNode; guest?: ReactNode }) {
+  return <ClientOnly fallback={<Loading />}><Access guest={guest}>{children}</Access></ClientOnly>;
 }
 export function usePlanner(userId: string) {
   const read = useServerFn(readPlanner), change = useServerFn(changePlanner), client = useQueryClient();
