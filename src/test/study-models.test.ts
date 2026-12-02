@@ -42,3 +42,13 @@ describe("حدود المرحلة التجريبية", () => {
     expect(demoStudyResponse("study-planning", true).canModifySchedule).toBe(false);
   });
 });
+import { stripLatex } from "@/lib/study-models";
+describe("stripLatex", () => {
+  it("يحوّل أوامر LaTeX إلى معادلة عربية نصية", () => {
+    expect(stripLatex("\\[\n\\text{ع} = 10 \\; \\text{م/ث} + (2 \\; \\text{م/ث}^2) \\times 5\n\\]"))
+      .toBe("\nع = 10 م/ث + (2 م/ث²) × 5\n");
+  });
+  it("يحوّل الكسور ويترك علامات الحفظ كما هي", () => {
+    expect(stripLatex("\\frac{ف}{ز} [[ذاكرة {\"topic\":\"س\"}]]")).toBe("(ف)/(ز) [[ذاكرة {\"topic\":\"س\"}]]");
+  });
+});

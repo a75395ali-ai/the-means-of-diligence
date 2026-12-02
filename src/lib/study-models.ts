@@ -215,3 +215,23 @@ export function mergeMemory(prev: { struggles: string[]; mastered: string[] } | 
   const struggles = [...new Set([...next.struggles, ...(prev?.struggles ?? [])])].filter((t) => !next.mastered.includes(t)).slice(0, 10);
   return { struggles, mastered: mastered.filter((t) => !next.struggles.includes(t)) };
 }
+
+const SUPERSCRIPTS: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+
+/** Converts stray LaTeX in model answers to plain readable math so students never see raw commands. */
+export function stripLatex(text: string): string {
+  let out = text;
+  for (let i = 0; i < 3; i++) {
+    out = out.replace(/\\(?:d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+      .replace(/\\sqrt\{([^{}]*)\}/g, "√($1)")
+      .replace(/\\(?:text|mathrm|mathbf|operatorname|textbf)\{([^{}]*)\}/g, "$1");
+  }
+  return out
+    .replace(/\\\[|\\\]|\\\(|\\\)|\$\$/g, "")
+    .replace(/\^\{?(\d)\}?/g, (_, d: string) => SUPERSCRIPTS[d] ?? d)
+    .replace(/\\times/g, "×").replace(/\\cdot/g, "·").replace(/\\div/g, "÷")
+    .replace(/\\approx/g, "≈").replace(/\\neq/g, "≠").replace(/\\leq?/g, "≤").replace(/\\geq?/g, "≥")
+    .replace(/\\pm/g, "±").replace(/\\Delta/g, "Δ").replace(/\\pi/g, "π").replace(/\\theta/g, "θ")
+    .replace(/\\[;,:!]|\\quad|\\qquad/g, " ")
+    .replace(/[ \t]{2,}/g, " ");
+}
