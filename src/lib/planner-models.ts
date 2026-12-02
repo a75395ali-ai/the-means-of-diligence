@@ -11,13 +11,40 @@ export const settingsSchema = z.object({
   school: z.array(z.object({ day: z.number().int().min(0).max(6), subjectIds: z.array(z.uuid()).max(15) })).length(7),
   availability: z.array(z.object({ day: z.number().int().min(0).max(6), enabled: z.boolean(), start: timeSchema, end: timeSchema })).length(7),
   exams: z.array(z.object({ id: z.uuid(), subjectId: z.uuid(), date: dateSchema, topic: z.string().trim().max(200) })).max(30),
+  // Optional so settings saved before this feature still parse.
+  subjectsPerDay: z.number().int().min(1).max(6).default(3),
+  difficulty: z.record(z.uuid(), z.enum(["hard", "medium", "easy"])).default({}),
 }).superRefine((s, ctx) => {
   for (const key of ["school", "availability"] as const) if (new Set(s[key].map(d => d.day)).size !== 7) ctx.addIssue({ code: "custom", message: "حدد أيام الأسبوع دون تكرار", path: [key] });
   s.availability.forEach((d, i) => { if (d.enabled && toMinutes(d.end) - toMinutes(d.start) < 30) ctx.addIssue({ code: "custom", message: "وقت المذاكرة يجب ألا يقل عن 30 دقيقة وينتهي بعد البداية", path: ["availability", i] }); });
 });
 export type PlannerSettings = z.infer<typeof settingsSchema>;
+export type Difficulty = "hard" | "medium" | "easy";
+export const difficultyLabels: Record<Difficulty, string> = { hard: "صعبة", medium: "متوسطة", easy: "سهلة" };
+export const difficultyWeight: Record<Difficulty, number> = { hard: 3, medium: 2, easy: 1 };
+/** Default difficulty from the subject name: problem-solving sciences need the most time. */
+export function defaultDifficulty(title: string): Difficulty {
+  if (/رياضيات|فيزياء|كيمياء/.test(title)) return "hard";
+  if (/أحياء|إنجليزية|العربية/.test(title)) return "medium";
+  return "easy";
+}
+export const subjectDifficulty = (settings: PlannerSettings, id: string, title: string): Difficulty => settings.difficulty[id] ?? defaultDifficulty(title);
+export const BREAK_MINUTES = 10;
+/** Splits the whole study window between subjects in proportion to difficulty, leaving breaks between sessions. */
+export function allocateDailyMinutes(windowMinutes: number, weights: number[]): number[] {
+  if (!weights.length) return [];
+  const usable = windowMinutes - BREAK_MINUTES * (weights.length - 1);
+  if (usable < 10 * weights.length) return [];
+  const total = weights.reduce((a, b) => a + b, 0);
+  const minutes = weights.map(w => Math.max(10, Math.floor((usable * w) / total / 5) * 5));
+  let left = usable - minutes.reduce((a, b) => a + b, 0);
+  // Give leftover 5-minute steps to the hardest subjects first so the window is used fully.
+  const order = weights.map((w, i) => [w, i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+  for (let k = 0; left >= 5; k++) { const i = order[k % order.length] ?? 0; minutes[i] = (minutes[i] ?? 0) + 5; left -= 5; }
+  return minutes;
+}
 export function defaultSettings(): PlannerSettings {
-  return { school: dayNames.map((_, day) => ({ day, subjectIds: [] })), availability: dayNames.map((_, day) => ({ day, enabled: day !== 5, start: "17:00", end: "19:00" })), exams: [] };
+  return { school: dayNames.map((_, day) => ({ day, subjectIds: [] })), availability: dayNames.map((_, day) => ({ day, enabled: day !== 5, start: "17:00", end: "19:00" })), exams: [], subjectsPerDay: 3, difficulty: {} };
 }
 export const manualTaskSchema = z.object({ title: z.string().trim().min(2).max(200), subjectId: z.uuid(), date: dateSchema, time: timeSchema, minutes: z.number().int().min(10).max(180) }).refine(t => toMinutes(t.time) + t.minutes <= 1440, "المهمة تتجاوز نهاية اليوم");
 export type Candidate = { id: string; existingId?: string; title: string; subjectId: string; minutes: number; earliest: string; deadline?: string };

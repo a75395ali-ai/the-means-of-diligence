@@ -37,3 +37,16 @@ describe("قواعد جدول الطالب", () => {
     expect(settingsSchema.safeParse(settings).success).toBe(false);
   });
 });
+import { allocateDailyMinutes, defaultDifficulty } from "@/lib/planner-models";
+describe("تقسيم وقت المذاكرة حسب الصعوبة", () => {
+  it("يقسم الوقت كاملاً: الصعبة أطول من السهلة مع استراحات بينها", () => {
+    const minutes = allocateDailyMinutes(180, [3, 2, 1]);
+    expect(minutes.reduce((a, b) => a + b, 0) + 2 * 10).toBe(180);
+    expect(minutes[0]).toBeGreaterThan(minutes[1] ?? 0);
+    expect(minutes[1]).toBeGreaterThan(minutes[2] ?? 0);
+  });
+  it("يعتبر الرياضيات والفيزياء صعبة والتربية الإسلامية سهلة افتراضياً", () => {
+    expect(defaultDifficulty("الفيزياء")).toBe("hard");
+    expect(defaultDifficulty("التربية الإسلامية")).toBe("easy");
+  });
+});

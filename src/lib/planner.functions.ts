@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { addDays, format, parseISO } from "date-fns";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { defaultSettings, settingsSchema, manualTaskSchema, dateSchema, placeSchedule, type Candidate } from "./planner-models";
+import { defaultSettings, settingsSchema, manualTaskSchema, dateSchema, placeSchedule, allocateDailyMinutes, difficultyWeight, subjectDifficulty, toMinutes, type Candidate } from "./planner-models";
 
 export const readPlanner = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const db = context.supabase, uid = context.userId;
@@ -42,7 +42,7 @@ export const changePlanner = createServerFn({ method: "POST" }).middleware([requ
   fail(subjects.error);
   const catalog = subjects.data ?? [], valid = new Set(catalog.map(s => s.id));
   if (data.action === "save") {
-    const ids = [...data.settings.school.flatMap(d => d.subjectIds), ...data.settings.exams.map(e => e.subjectId)];
+    const ids = [...data.settings.school.flatMap(d => d.subjectIds), ...data.settings.exams.map(e => e.subjectId), ...Object.keys(data.settings.difficulty)];
     if (ids.some(id => !valid.has(id))) throw new Error("اختر مواد من صفك الدراسي فقط.");
     const saved = await db.from("planner_settings").select("revision").eq("user_id", uid).single(); fail(saved.error);
     const result = await db.from("planner_settings").update({ settings: data.settings, revision: (saved.data?.revision ?? 0) + 1, updated_at: new Date().toISOString() }).eq("user_id", uid).eq("revision", saved.data?.revision ?? 0).select("user_id");
@@ -66,18 +66,36 @@ export const changePlanner = createServerFn({ method: "POST" }).middleware([requ
   const candidates: Candidate[] = tasks.filter(t => t.planner_mode === "smart" && !t.is_completed && t.subject_id && valid.has(t.subject_id)).map(t => ({ id: t.id, existingId: t.id, title: t.title_ar, subjectId: t.subject_id ?? "", minutes: t.estimated_minutes, earliest: t.scheduled_date > data.today ? t.scheduled_date : data.today }));
   const upcoming = settings.exams.filter(e => e.date >= data.today).sort((a,b) => a.date.localeCompare(b.date));
   for (const c of candidates) { const exam = upcoming.find(e => e.subjectId === c.subjectId && c.earliest < e.date); if (exam) c.deadline = exam.date; }
+  // Each day gets up to subjectsPerDay subjects (upcoming exams first, then that day's school subjects, then the rest of the week's),
+  // and the whole free window that day is split between them in proportion to difficulty.
+  const weekSubjects = [...new Set(settings.school.flatMap(d => d.subjectIds))];
+  const manualTasks = tasks.filter(t => t.planner_mode !== "smart" || t.is_completed);
   for (let i = 0; i < 7; i++) {
     const date = format(addDays(parseISO(data.today), i), "yyyy-MM-dd");
-    const school = settings.school.find(d => d.day === parseISO(date).getDay());
-    for (const id of school?.subjectIds ?? []) {
-      const title = `مراجعة ${catalog.find(s => s.id === id)?.title_ar ?? "المادة"} — ${date}`;
-      if (tasks.some(t => t.title_ar === title) || candidates.some(c => c.title === title)) continue;
-      candidates.push({ id: crypto.randomUUID(), title, subjectId: id, minutes: 30, earliest: date });
-    }
-  }
-  for (const exam of upcoming.filter(e => e.date <= format(addDays(parseISO(data.today), 14), "yyyy-MM-dd"))) {
-    const title = `مراجعة اختبار ${catalog.find(s => s.id === exam.subjectId)?.title_ar ?? "المادة"} ${exam.topic} — ${exam.date}`;
-    if (!tasks.some(t => t.title_ar === title)) candidates.push({ id: crypto.randomUUID(), title, subjectId: exam.subjectId, minutes: 30, earliest: data.today, deadline: exam.date });
+    const weekday = parseISO(date).getDay();
+    const available = settings.availability.find(d => d.day === weekday);
+    if (!available?.enabled) continue;
+    const examsAhead = upcoming.filter(e => e.date > date && e.date <= format(addDays(parseISO(date), 14), "yyyy-MM-dd"));
+    const todays = settings.school.find(d => d.day === weekday)?.subjectIds ?? [];
+    const rotated = weekSubjects.length ? [...weekSubjects.slice(i % weekSubjects.length), ...weekSubjects.slice(0, i % weekSubjects.length)] : [];
+    const chosen = [...new Set([...examsAhead.map(e => e.subjectId), ...todays, ...rotated])].slice(0, settings.subjectsPerDay);
+    if (!chosen.length) continue;
+    const reserved = manualTasks.filter(t => t.scheduled_date === date).reduce((sum, t) => sum + t.estimated_minutes + 10, 0);
+    const windowMinutes = toMinutes(available.end) - toMinutes(available.start) - reserved;
+    const weights = chosen.map(id => {
+      const base = difficultyWeight[subjectDifficulty(settings, id, catalog.find(s => s.id === id)?.title_ar ?? "")];
+      return examsAhead.some(e => e.subjectId === id) ? base + 1 : base;
+    });
+    const minutes = allocateDailyMinutes(windowMinutes, weights);
+    chosen.forEach((id, index) => {
+      const length = minutes[index];
+      if (!length) return;
+      const exam = examsAhead.find(e => e.subjectId === id);
+      const name = catalog.find(s => s.id === id)?.title_ar ?? "المادة";
+      const title = exam ? `مراجعة اختبار ${name} ${exam.topic} — ${date}`.replace(/\s+/g, " ") : `مراجعة ${name} — ${date}`;
+      if (tasks.some(t => t.title_ar === title) || candidates.some(c => c.title === title)) return;
+      candidates.push({ id: crypto.randomUUID(), title, subjectId: id, minutes: length, earliest: date, ...(exam ? { deadline: exam.date } : {}) });
+    });
   }
   if (!candidates.length) throw new Error("أضف مواد جدول المدرسة أو مواعيد الاختبارات أولاً.");
   if (candidates.length > 250) throw new Error("المهام كثيرة؛ أكمل بعض المهام قبل إعادة التوزيع.");

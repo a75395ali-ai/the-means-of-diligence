@@ -47,3 +47,4 @@ use the editor.
 - Assistant quiz scores travel as a `[[نتيجة {...}]]` marker that the server strips and validates (extractQuizResult in study-models.ts); the browser saves it to `quiz_results` only for signed-in owners, so guests never write data.
 - Ministerial exam PDFs are untexted scans: ministerial mode solves questions the student types verbatim and never claims to know exam text.
 - Learning memory lives in owner-only `study_memory` rows; the browser reads the signed-in student's own record and sends it as bounded untrusted `memory` text, and saves `[[ذاكرة {...}]]` updates parsed by the server, so the unauthenticated answer function never reads private data.
+- Smart planner fills each day with up to the student's chosen subject count and splits the whole free window by subject difficulty (allocateDailyMinutes in planner-models.ts); new settings fields have zod defaults so older saved settings still parse.
