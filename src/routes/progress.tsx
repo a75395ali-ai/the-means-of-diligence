@@ -38,6 +38,7 @@ function ProgressPage({ userId }: { userId: string }) {
         <ul className="divide-y divide-border">{tasks.filter(t => t.is_completed).sort((a,b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")).map(t => <li key={t.id} className="flex items-center gap-3 py-3"><CheckCircle2 className="size-5 shrink-0 text-success" /><div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{t.title_ar}</p><p className="text-xs text-muted-foreground">{t.completed_at ? new Date(t.completed_at).toLocaleDateString("ar") : t.scheduled_date} · {t.estimated_minutes} دقيقة مخططة</p></div><Button disabled={mutation.isPending} variant="ghost" size="icon" title="إعادة المهمة للجدول" aria-label={`إعادة ${t.title_ar} للجدول`} onClick={() => mutation.mutate({ action: "complete", id: t.id, completed: false })}><RotateCcw /></Button></li>)}</ul>
       </section>
       <QuizHistory userId={userId} />
+      <LearningMemory userId={userId} />
       <section className="card-surface p-4">
         <h2 className="mb-3 font-bold">التقدم في المواد</h2>
         <div className="space-y-3">
@@ -96,6 +97,31 @@ function QuizHistory({ userId }: { userId: string }) {
             <span className={`shrink-0 rounded px-2 py-1 text-xs font-bold ${pct >= 50 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{pct}% {pct >= 50 ? "ناجح" : "يحتاج مراجعة"}</span>
           </li>); })}</ul>
       </>)}
+    </section>
+  );
+}
+
+function LearningMemory({ userId }: { userId: string }) {
+  const { data = [] } = useQuery({
+    queryKey: ["study-memory", userId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("study_memory").select("id,subject_title,topic,last_point,struggles,mastered,updated_at").order("updated_at", { ascending: false }).limit(30);
+      if (error) throw error;
+      return data;
+    },
+  });
+  return (
+    <section className="card-surface space-y-3 p-4">
+      <h2 className="font-bold">سجل الدروس مع المساعد</h2>
+      {data.length === 0 ? <p className="text-sm text-muted-foreground">لم تدرس أي درس مع المساعد بعد. اطلب منه شرح درس وسيتذكر أين وصلت.</p> : (
+        <ul className="divide-y divide-border">{data.map((m) => (
+          <li key={m.id} className="space-y-1 py-2">
+            <p className="break-words text-sm font-medium">{m.subject_title} · {m.topic}</p>
+            {m.last_point && <p className="text-xs text-muted-foreground">آخر نقطة: {m.last_point}</p>}
+            {m.struggles.length > 0 && <p className="text-xs text-destructive">يحتاج مراجعة: {m.struggles.join("، ")}</p>}
+            {m.mastered.length > 0 && <p className="text-xs text-success">أتقنت: {m.mastered.join("، ")}</p>}
+          </li>))}</ul>
+      )}
     </section>
   );
 }

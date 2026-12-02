@@ -46,3 +46,4 @@ use the editor.
 - Schedule commits use an owner-scoped, security-invoker transaction with a revision check; overflow stays visible and automatic overdue redistribution runs on opening the planner online, not while the app is closed.
 - Assistant quiz scores travel as a `[[نتيجة {...}]]` marker that the server strips and validates (extractQuizResult in study-models.ts); the browser saves it to `quiz_results` only for signed-in owners, so guests never write data.
 - Ministerial exam PDFs are untexted scans: ministerial mode solves questions the student types verbatim and never claims to know exam text.
+- Learning memory lives in owner-only `study_memory` rows; the browser reads the signed-in student's own record and sends it as bounded untrusted `memory` text, and saves `[[ذاكرة {...}]]` updates parsed by the server, so the unauthenticated answer function never reads private data.

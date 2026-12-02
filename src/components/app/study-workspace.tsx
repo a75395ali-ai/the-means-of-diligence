@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { answerStudyQuestion } from "@/lib/study.functions";
-import { saveQuizResult } from "@/lib/quiz-results";
+import { loadStudyMemory, saveQuizResult, saveStudyMemory } from "@/lib/quiz-results";
 import {
   BookOpen,
   Plus,
@@ -497,13 +497,15 @@ function StudyChat({
     setLoading(true);
     textarea.current?.focus({ preventScroll: true });
     try {
-      const result = await answer({ data: { context: thread.context, messages: studyInferenceHistory(next) } });
+      const memory = await loadStudyMemory(thread.context.subjectId).catch(() => undefined);
+      const result = await answer({ data: { context: thread.context, messages: studyInferenceHistory(next), ...(memory ? { memory } : {}) } });
       if (result.error || !result.text) {
         setError(result.error ?? "لم تصل إجابة. حاول لاحقاً.");
         setText(prompt);
         return;
       }
       onSave(thread.id, [...next, makeStudyMessage("assistant", result.text, result.source ?? "general", result.citations)]);
+      if (result.memory) void saveStudyMemory(result.memory, thread.context.subjectId);
       if (result.quizResult) void saveQuizResult(result.quizResult, thread.context.subjectId, thread.context.topic || thread.title);
       if (result.incomplete) setError("وصل جزء من الإجابة فقط؛ يمكنك طلب إكمالها.");
     } catch {

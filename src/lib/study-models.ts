@@ -78,6 +78,8 @@ export const studyInferenceSchema = z.object({
     role: z.enum(["user", "assistant"]),
     text: z.string().trim().min(1).max(6000),
   })).min(1).max(12),
+  // Student's own saved learning record, read in the browser under owner-only access.
+  memory: z.string().max(3000).optional(),
 }).refine((input) => input.messages.at(-1)?.role === "user", {
   message: "يجب أن تنتهي المحادثة بسؤال الطالب",
 }).refine((input) => input.messages.reduce((size, message) => size + message.text.length, 0) <= 24000, {
@@ -185,4 +187,31 @@ export function extractQuizResult(text: string): { text: string; result: QuizRes
 }
 export function quizPercent(r: { score: number; total: number }) {
   return Math.round((r.score / r.total) * 100);
+}
+
+// Learning-memory marker: [[ذاكرة {"topic":"...","lastPoint":"...","struggles":[],"mastered":[]}]]
+const memoryText = z.string().trim().min(1).max(200);
+export const memoryUpdateSchema = z.object({
+  topic: memoryText,
+  lastPoint: z.string().trim().max(300).default(""),
+  struggles: z.array(memoryText).max(10).default([]),
+  mastered: z.array(memoryText).max(10).default([]),
+});
+export type MemoryUpdate = z.infer<typeof memoryUpdateSchema>;
+export function extractMemoryUpdate(text: string): { text: string; memory: MemoryUpdate | null } {
+  const match = text.match(/\[\[\s*ذاكرة\s*(\{[\s\S]*?\})\s*\]\]/);
+  if (!match) return { text, memory: null };
+  const clean = text.replace(match[0], "").trim();
+  try {
+    const parsed = memoryUpdateSchema.safeParse(JSON.parse(match[1] ?? ""));
+    return { text: clean, memory: parsed.success ? parsed.data : null };
+  } catch {
+    return { text: clean, memory: null };
+  }
+}
+/** Merge: mastered topics leave the struggle list; lists stay bounded. */
+export function mergeMemory(prev: { struggles: string[]; mastered: string[] } | null, next: MemoryUpdate) {
+  const mastered = [...new Set([...next.mastered, ...(prev?.mastered ?? [])])].slice(0, 10);
+  const struggles = [...new Set([...next.struggles, ...(prev?.struggles ?? [])])].filter((t) => !next.mastered.includes(t)).slice(0, 10);
+  return { struggles, mastered: mastered.filter((t) => !next.struggles.includes(t)) };
 }

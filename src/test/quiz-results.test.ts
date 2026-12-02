@@ -14,3 +14,16 @@ describe("نتائج اختبارات المساعد", () => {
     expect(quizPercent({ score: 3, total: 4 })).toBe(75);
   });
 });
+
+describe("الذاكرة التعليمية", async () => {
+  const { extractMemoryUpdate, mergeMemory } = await import("@/lib/study-models");
+  it("يستخرج آخر نقطة والصعوبات ويحذف العلامة", () => {
+    const out = extractMemoryUpdate('شرح\n[[ذاكرة {"topic":"الحركة","lastPoint":"الجزء 2","struggles":["السرعة"]}]]');
+    expect(out.text).toBe("شرح");
+    expect(out.memory).toEqual({ topic: "الحركة", lastPoint: "الجزء 2", struggles: ["السرعة"], mastered: [] });
+  });
+  it("يزيل الموضوع من الصعوبات عندما يتقنه الطالب", () => {
+    expect(mergeMemory({ struggles: ["السرعة", "التسارع"], mastered: [] }, { topic: "الحركة", lastPoint: "", struggles: [], mastered: ["السرعة"] }))
+      .toEqual({ struggles: ["التسارع"], mastered: ["السرعة"] });
+  });
+});
