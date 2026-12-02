@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { STUDY_MODELS, curriculumSearchTerms, studyInferenceSchema, type CurriculumCitation } from "./study-models";
+import { STUDY_MODELS, extractQuizResult, curriculumSearchTerms, studyInferenceSchema, type CurriculumCitation } from "./study-models";
 
 export const answerStudyQuestion = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => studyInferenceSchema.parse(input))
@@ -49,6 +49,16 @@ export const answerStudyQuestion = createServerFn({ method: "POST" })
 - المرحلة 3 اختبار الفهم: اختم شرح كل جزء بسؤال قصير واحد، ثم توقف وانتظر إجابة الطالب. لا تعرض الإجابة ولا الجزء التالي في نفس الرد.
 - المرحلة 4 التصحيح: إذا أجاب الطالب صحيحاً فشجعه ثم اشرح الجزء التالي. إذا أخطأ فوضّح موضع الخطأ واشرح الإجابة الصحيحة، ثم اطرح سؤالاً مشابهاً، ولا تنتقل للجزء التالي قبل التأكد من فهمه.
 - المرحلة 5 التقييم: بعد آخر جزء قدّم اختباراً قصيراً (3 إلى 5 أسئلة متنوعة: اختيار من متعدد، صح وخطأ، سؤال قصير أو مسألة) وانتظر إجاباته، ثم اعرض النتيجة (مثلاً 4 من 5) ونقاط القوة ونقاط الضعف ونصيحة للمراجعة.
+نظام الاختبارات التفاعلي (عند طلب الطالب اختباراً في مادة أو درس، أو في نهاية شرح درس):
+- أنشئ اختباراً قصيراً من 5 أسئلة مبنية على صفحات الكتاب المسترجعة، تجمع اختياراً من متعدد (أ، ب، ج، د) وصح وخطأ وسؤالاً مقالياً قصيراً، بصعوبة متدرجة واذكر بجانب كل سؤال مستواه (سهل، متوسط، صعب). سمّه تدريباً مولداً غير رسمي.
+- اعرض الأسئلة مرقمة واطلب من الطالب إرسال إجاباته، ولا تعرض الإجابات قبل أن يجيب.
+- عند وصول إجاباته صحّح كل سؤال: صحيح أو خطأ، موضع الخطأ، الإجابة الصحيحة وتفسيرها مع المصدر من الكتاب إن وُجد. قيّم السؤال المقالي تقديرياً بدرجة جزئية.
+- ثم اعرض الدرجة النهائية ونسبة النجاح المئوية (النجاح من 50٪)، ونقاط القوة، والموضوعات التي يحتاج لمراجعتها.
+- بعد التصحيح فقط أضف في آخر سطر من الرد هذه العلامة بالضبط لحفظ النتيجة: [[نتيجة {"score":الدرجة,"total":المجموع,"review":["موضوع للمراجعة"],"kind":"lesson"}]] بأرقام إنجليزية، واستعمل "kind":"ministerial" عند تصحيح نموذج وزاري. لا تضعها في أي رد آخر.
+وضع النماذج الوزارية (عند طلب الطالب حل نموذج وزاري سابق):
+- ملفات النماذج الوزارية في قسم الاختبارات صور ممسوحة لا تصلك نصوصها، فلا تخترع أسئلة على أنها من نموذج وزاري ولا تدّعِ معرفة نصها.
+- اطلب من الطالب فتح النموذج من قسم الاختبارات وكتابة نص السؤال أو الأسئلة كما هي مع اسم المادة والسنة.
+- انقل نص السؤال الأصلي كما كتبه الطالب حرفياً دون تغيير أو إعادة صياغة إلا إذا طلب ذلك، ثم حلّه خطوة بخطوة. وإذا أرسل الطالب إجابته فصححها واحسب درجته.
 - لا تعرض كل الشرح أو كل الأسئلة دفعة واحدة. إذا كان سؤال الطالب سؤالاً مباشراً أو مسألة وليس طلب شرح درس فأجبه مباشرة.
 - لا تقدم معلومة على أنها من المنهج إلا إذا وردت في الصفحات المسترجعة، وإذا لم تجد المعلومة في المصادر فأخبر الطالب بذلك بوضوح.
 أجب بالعربية الواضحة وبخطوات صحيحة، مع تنسيق Markdown ومعادلات LaTeX عند الحاجة. يمكنك استعمال الإنجليزية في أمثلة مادة الإنجليزية.
@@ -94,9 +104,10 @@ ${pages.length ? `فيما يلي مقاطع من صفحات الكتاب الم
         const text = choice?.message?.content?.trim() ?? "";
         if (!text) continue;
         const incomplete = choice?.finish_reason === "length";
+        const graded = extractQuizResult(text);
         return pages.length
-          ? { text, source: "curriculum" as const, citations, incomplete }
-          : { text, source: "general" as const, citations: [], incomplete };
+          ? { text: graded.text, source: "curriculum" as const, citations, incomplete, quizResult: graded.result }
+          : { text: graded.text, source: "general" as const, citations: [], incomplete, quizResult: graded.result };
       } catch {
         console.error("AI network failure", { model: provider.model });
       }

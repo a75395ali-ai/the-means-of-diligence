@@ -55,6 +55,7 @@ export const STUDY_ACTIONS = [
   { id: "examples", label: "أعطني أمثلة محلولة" },
   { id: "flashcards", label: "أنشئ بطاقات مراجعة" },
   { id: "plan", label: "أنشئ خطة مذاكرة" },
+  { id: "ministerial", label: "حل نموذجاً وزارياً" },
 ] as const;
 
 export const studyContextSchema = z.object({
@@ -162,3 +163,26 @@ export const curriculumCitationSchema = z.object({
   page: z.number().int().positive(),
 });
 export type CurriculumCitation = z.infer<typeof curriculumCitationSchema>;
+
+// Graded quiz marker the model appends after scoring: [[نتيجة {"score":4,"total":5,"review":["..."],"kind":"lesson"}]]
+export const quizResultSchema = z.object({
+  score: z.number().min(0),
+  total: z.number().positive().max(100),
+  review: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
+  kind: z.enum(["lesson", "ministerial"]).default("lesson"),
+}).refine((r) => r.score <= r.total);
+export type QuizResult = z.infer<typeof quizResultSchema>;
+export function extractQuizResult(text: string): { text: string; result: QuizResult | null } {
+  const match = text.match(/\[\[\s*نتيجة\s*(\{[\s\S]*?\})\s*\]\]/);
+  if (!match) return { text, result: null };
+  const clean = text.replace(match[0], "").trim();
+  try {
+    const parsed = quizResultSchema.safeParse(JSON.parse(match[1] ?? ""));
+    return { text: clean, result: parsed.success ? parsed.data : null };
+  } catch {
+    return { text: clean, result: null };
+  }
+}
+export function quizPercent(r: { score: number; total: number }) {
+  return Math.round((r.score / r.total) * 100);
+}

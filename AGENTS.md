@@ -44,3 +44,5 @@ use the editor.
 - Planner settings and tasks belong to authenticated students; shared client queries are keyed by user ID and run only after browser session readiness.
 - AI prioritizes validated task IDs on the server; deterministic placement enforces availability, manual-task reservations, breaks and exam deadlines so model output cannot expand time or discard tasks.
 - Schedule commits use an owner-scoped, security-invoker transaction with a revision check; overflow stays visible and automatic overdue redistribution runs on opening the planner online, not while the app is closed.
+- Assistant quiz scores travel as a `[[نتيجة {...}]]` marker that the server strips and validates (extractQuizResult in study-models.ts); the browser saves it to `quiz_results` only for signed-in owners, so guests never write data.
+- Ministerial exam PDFs are untexted scans: ministerial mode solves questions the student types verbatim and never claims to know exam text.

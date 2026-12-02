@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { answerStudyQuestion } from "@/lib/study.functions";
+import { saveQuizResult } from "@/lib/quiz-results";
 import {
   BookOpen,
   Plus,
@@ -503,6 +504,7 @@ function StudyChat({
         return;
       }
       onSave(thread.id, [...next, makeStudyMessage("assistant", result.text, result.source ?? "general", result.citations)]);
+      if (result.quizResult) void saveQuizResult(result.quizResult, thread.context.subjectId, thread.context.topic || thread.title);
       if (result.incomplete) setError("وصل جزء من الإجابة فقط؛ يمكنك طلب إكمالها.");
     } catch {
       setError("تعذر إرسال السؤال. تحقق من اتصالك؛ سؤالك محفوظ.");

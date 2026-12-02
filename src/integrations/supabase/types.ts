@@ -594,6 +594,46 @@ export type Database = {
           },
         ]
       }
+      quiz_results: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          review_topics: string[]
+          score: number
+          subject_id: string | null
+          subject_title: string
+          topic: string
+          total: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          review_topics?: string[]
+          score: number
+          subject_id?: string | null
+          subject_title?: string
+          topic?: string
+          total: number
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          review_topics?: string[]
+          score?: number
+          subject_id?: string | null
+          subject_title?: string
+          topic?: string
+          total?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       schedule_adjustments: {
         Row: {
           adjusted_at: string
