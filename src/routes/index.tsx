@@ -23,7 +23,7 @@ function HomePage() {
             <p className="mt-2 text-sm opacity-80">وسيلة الاجتهاد والتفوق المستمر</p>
           </div>
         </div>
-        <PlannerAccess guest={<></>} fallback={<></>}>{userId => <DailyProgress userId={userId} />}</PlannerAccess>
+        <PlannerAccess guest={<></>} fallback={<></>}>{userId => userId ? <DailyProgress userId={userId} /> : null}</PlannerAccess>
       </section>
 
       <section className="grid grid-cols-3 gap-3" aria-label="أقسام المنصة">
@@ -39,7 +39,7 @@ function HomePage() {
         ))}
       </section>
 
-      <PlannerAccess guest={<></>} fallback={<></>}>{userId => <Home userId={userId} />}</PlannerAccess>
+      <PlannerAccess guest={<></>} fallback={<></>}>{userId => userId ? <Home userId={userId} /> : null}</PlannerAccess>
     </div>
   );
 }

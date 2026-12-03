@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Award, Target, Flame, HardDrive, Trash2, Wifi, WifiOff, CheckCircle2 } from "lucide-react";
 import { useDownloads } from "@/lib/store";
 import { PlannerAccess, usePlanner } from "@/components/app/planner-access";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/progress")({
   component: () => <PlannerAccess>{userId => <ProgressPage userId={userId} />}</PlannerAccess>,
 });
 
-function ProgressPage({ userId }: { userId: string }) {
+function ProgressPage({ userId }: { userId: string | null }) {
   const { data, mutation } = usePlanner(userId);
   const tasks = data.tasks;
   const { downloads, remove } = useDownloads();
@@ -37,8 +37,8 @@ function ProgressPage({ userId }: { userId: string }) {
         {done === 0 && <p className="text-sm text-muted-foreground">لا توجد مهام مكتملة بعد</p>}
         <ul className="divide-y divide-border">{tasks.filter(t => t.is_completed).sort((a,b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? "")).map(t => <li key={t.id} className="flex items-center gap-3 py-3"><CheckCircle2 className="size-5 shrink-0 text-success" /><div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{t.title_ar}</p><p className="text-xs text-muted-foreground">{t.completed_at ? new Date(t.completed_at).toLocaleDateString("ar") : t.scheduled_date} · {t.estimated_minutes} دقيقة مخططة</p></div><Button disabled={mutation.isPending} variant="ghost" size="icon" title="إعادة المهمة للجدول" aria-label={`إعادة ${t.title_ar} للجدول`} onClick={() => mutation.mutate({ action: "complete", id: t.id, completed: false })}><RotateCcw /></Button></li>)}</ul>
       </section>
-      <QuizHistory userId={userId} />
-      <LearningMemory userId={userId} />
+      {userId ? <><QuizHistory userId={userId} />
+      <LearningMemory userId={userId} /></> : <GuestNote />}
       <section className="card-surface p-4">
         <h2 className="mb-3 font-bold">التقدم في المواد</h2>
         <div className="space-y-3">
@@ -124,4 +124,8 @@ function LearningMemory({ userId }: { userId: string }) {
       )}
     </section>
   );
+}
+
+function GuestNote() {
+  return <section className="card-surface space-y-2 p-4"><h2 className="font-bold">نتائج الاختبارات وسجل الدروس</h2><p className="text-sm text-muted-foreground">إنجازاتك محفوظة على هذا الجهاز فقط. سجّل الدخول لحفظ نتائج اختبارات المساعد وسجل دروسك في حسابك.</p><Link to="/auth" className="inline-block text-sm font-medium text-secondary underline">تسجيل الدخول</Link></section>;
 }

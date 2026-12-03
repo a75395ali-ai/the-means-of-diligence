@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { addDays, format, parseISO } from "date-fns";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { defaultSettings, settingsSchema, manualTaskSchema, dateSchema, placeSchedule, allocateDailyMinutes, difficultyWeight, subjectDifficulty, toMinutes, type Candidate } from "./planner-models";
+import { defaultSettings, settingsSchema, manualTaskSchema, dateSchema, placeSchedule, buildCandidates, type Candidate } from "./planner-models";
 
 export const readPlanner = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const db = context.supabase, uid = context.userId;
@@ -63,40 +62,7 @@ export const changePlanner = createServerFn({ method: "POST" }).middleware([requ
   if (!settings.availability.some(d => d.enabled)) throw new Error("حدد وقتاً متاحاً للمذاكرة أولاً.");
   const all = await db.from("study_tasks").select("id,title_ar,subject_id,scheduled_date,scheduled_time,estimated_minutes,is_completed,planner_mode").eq("user_id", uid).limit(2000); fail(all.error);
   const tasks = all.data ?? [];
-  const candidates: Candidate[] = tasks.filter(t => t.planner_mode === "smart" && !t.is_completed && t.subject_id && valid.has(t.subject_id)).map(t => ({ id: t.id, existingId: t.id, title: t.title_ar, subjectId: t.subject_id ?? "", minutes: t.estimated_minutes, earliest: t.scheduled_date > data.today ? t.scheduled_date : data.today }));
-  const upcoming = settings.exams.filter(e => e.date >= data.today).sort((a,b) => a.date.localeCompare(b.date));
-  for (const c of candidates) { const exam = upcoming.find(e => e.subjectId === c.subjectId && c.earliest < e.date); if (exam) c.deadline = exam.date; }
-  // Each day gets up to subjectsPerDay subjects (upcoming exams first, then that day's school subjects, then the rest of the week's),
-  // and the whole free window that day is split between them in proportion to difficulty.
-  const weekSubjects = [...new Set(settings.school.flatMap(d => d.subjectIds))];
-  const manualTasks = tasks.filter(t => t.planner_mode !== "smart" || t.is_completed);
-  for (let i = 0; i < 7; i++) {
-    const date = format(addDays(parseISO(data.today), i), "yyyy-MM-dd");
-    const weekday = parseISO(date).getDay();
-    const available = settings.availability.find(d => d.day === weekday);
-    if (!available?.enabled) continue;
-    const examsAhead = upcoming.filter(e => e.date > date && e.date <= format(addDays(parseISO(date), 14), "yyyy-MM-dd"));
-    const todays = settings.school.find(d => d.day === weekday)?.subjectIds ?? [];
-    const rotated = weekSubjects.length ? [...weekSubjects.slice(i % weekSubjects.length), ...weekSubjects.slice(0, i % weekSubjects.length)] : [];
-    const chosen = [...new Set([...examsAhead.map(e => e.subjectId), ...todays, ...rotated])].slice(0, settings.subjectsPerDay);
-    if (!chosen.length) continue;
-    const reserved = manualTasks.filter(t => t.scheduled_date === date).reduce((sum, t) => sum + t.estimated_minutes + 10, 0);
-    const windowMinutes = toMinutes(available.end) - toMinutes(available.start) - reserved;
-    const weights = chosen.map(id => {
-      const base = difficultyWeight[subjectDifficulty(settings, id, catalog.find(s => s.id === id)?.title_ar ?? "")];
-      return examsAhead.some(e => e.subjectId === id) ? base + 1 : base;
-    });
-    const minutes = allocateDailyMinutes(windowMinutes, weights);
-    chosen.forEach((id, index) => {
-      const length = minutes[index];
-      if (!length) return;
-      const exam = examsAhead.find(e => e.subjectId === id);
-      const name = catalog.find(s => s.id === id)?.title_ar ?? "المادة";
-      const title = exam ? `مراجعة اختبار ${name} ${exam.topic} — ${date}`.replace(/\s+/g, " ") : `مراجعة ${name} — ${date}`;
-      if (tasks.some(t => t.title_ar === title) || candidates.some(c => c.title === title)) return;
-      candidates.push({ id: crypto.randomUUID(), title, subjectId: id, minutes: length, earliest: date, ...(exam ? { deadline: exam.date } : {}) });
-    });
-  }
+  const candidates: Candidate[] = buildCandidates(settings, catalog, tasks, data.today, () => crypto.randomUUID());
   if (!candidates.length) throw new Error("أضف مواد جدول المدرسة أو مواعيد الاختبارات أولاً.");
   if (candidates.length > 250) throw new Error("المهام كثيرة؛ أكمل بعض المهام قبل إعادة التوزيع.");
   const key = process.env["GROQ_API_KEY"], gemini = process.env["GEMINI_API_KEY"];

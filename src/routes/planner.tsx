@@ -6,14 +6,25 @@ import { Button } from "@/components/ui/button";
 import { PlannerAccess, usePlanner } from "@/components/app/planner-access";
 import { dayNames, todayDate, settingsSchema, manualTaskSchema, subjectDifficulty, difficultyLabels, type Difficulty, type PlannerSettings } from "@/lib/planner-models";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { setGuestGrade } from "@/lib/guest-planner";
 
 export const Route = createFileRoute("/planner")({
   head: () => ({ meta: [{ title: "جدولي الدراسي | وسيلة الاجتهاد" }, { name: "description", content: "جدول يدوي وذكي يناسب وقت المذاكرة وجدول المدرسة والاختبارات" }, { property: "og:title", content: "جدولي الدراسي | وسيلة الاجتهاد" }, { property: "og:description", content: "نظّم مهامك وتابع الإنجازات وأعد توزيع المتأخرات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => <PlannerAccess>{userId => <Planner userId={userId} />}</PlannerAccess>,
 });
 const field = "min-w-0 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
-function Planner({ userId }: { userId: string }) {
+function Planner({ userId }: { userId: string | null }) {
   const { data, mutation } = usePlanner(userId);
+  const client = useQueryClient();
+  if (!userId && !data.gradeId) return <div className="space-y-5"><PageHeader title="جدولي الدراسي" subtitle="اختر صفك لتبدأ" /><GuestGrade grades={data.grades} onPick={async id => { setGuestGrade(id); await client.invalidateQueries({ queryKey: ["planner", "guest"] }); }} /></div>;
+  return <PlannerBody userId={userId} data={data} mutation={mutation} />;
+}
+function GuestGrade({ grades, onPick }: { grades: { id: string; name_ar: string }[]; onPick: (id: string) => void }) {
+  return <section className="card-surface space-y-3 p-4"><p className="text-sm text-muted-foreground">يُحفظ جدولك على هذا الجهاز فقط. <Link to="/auth" className="text-secondary underline">سجّل الدخول</Link> لحفظه في حسابك.</p><h2 className="font-bold">في أي صف أنت؟</h2><div className="grid gap-2 sm:grid-cols-3">{grades.map(g => <Button key={g.id} variant="outline" className="h-12" onClick={() => onPick(g.id)}>{g.name_ar}</Button>)}</div></section>;
+}
+type PlannerState = ReturnType<typeof usePlanner>;
+function PlannerBody({ userId, data, mutation }: { userId: string | null; data: PlannerState["data"]; mutation: PlannerState["mutation"] }) {
   const [mode, setMode] = useState<"manual" | "smart">("manual"), [events, setEvents] = useState(false);
   const [settings, setSettings] = useState<PlannerSettings>(data.settings);
   const [title, setTitle] = useState(""), [subjectId, setSubjectId] = useState(data.subjects[0]?.id ?? "");
@@ -36,6 +47,7 @@ function Planner({ userId }: { userId: string }) {
   const shown = active.filter(t => t.planner_mode === mode).sort((a,b) => `${a.scheduled_date}${a.scheduled_time}`.localeCompare(`${b.scheduled_date}${b.scheduled_time}`));
   return <div className="space-y-5">
     <PageHeader title="جدولي الدراسي" subtitle={new Date().toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long" })} action={<Button asChild variant="ghost" size="icon" title="إنجازاتي"><Link to="/progress" aria-label="إنجازاتي"><Award /></Link></Button>} />
+    {!userId && <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">جدولك محفوظ على هذا الجهاز فقط. <Link to="/auth" className="text-secondary underline">سجّل الدخول</Link> لحفظه في حسابك.</p>}
     <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="نوع الجدول">
       <Button role="tab" aria-selected={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} className="h-12" onClick={() => setMode("manual")}><PenLine />الجدول اليدوي</Button>
       <Button role="tab" aria-selected={mode === "smart"} variant={mode === "smart" ? "default" : "outline"} className="h-12" onClick={() => setMode("smart")}><Sparkles />الجدول الذكي</Button>

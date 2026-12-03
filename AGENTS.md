@@ -37,7 +37,7 @@ use the editor.
 - Study answers call Groq (GROQ_API_KEY, openai/gpt-oss-120b then qwen/qwen3.8-27b; model ids verified against GET /v1/models) with Gemini (GEMINI_API_KEY) as last fallback, all via OpenAI-compatible endpoints, so student questions stay free and do not spend Lovable credits.
 - Preserve legacy demo messages for display but exclude them from inference history.
 - Curriculum answers come only from pages retrieved from `curriculum_pages` (OCR text per book page) via `search_curriculum_pages`; citations are the retrieved book/page pairs, so the model cannot invent page references. Without matches, answers are labelled general knowledge.
-- App is open to visitors without sign-in (owner's choice): curriculum catalog/pages are anon-readable, book links and study answers are issued by server functions without auth using the admin client for public curriculum data only. Planner, achievements and exams stay per-account behind PlannerAccess sign-in prompts.
+- App is open to visitors without sign-in (owner's choice): curriculum catalog/pages are anon-readable, book links and study answers are issued by server functions without auth using the admin client for public curriculum data only. Exams stay per-account. Planner and achievements open to visitors via an on-device guest planner (src/lib/guest-planner.ts, localStorage) sharing buildCandidates with the server; quiz results and learning memory stay account-only.
 - PWA: manifest in public/manifest.webmanifest; vite-plugin-pwa generateSW (/sw.js, NetworkFirst navigations) registered only from src/lib/pwa.ts, which refuses dev/iframe/Lovable preview hosts so previews never get stale caches. Books stay online (signed private URLs).
 
 ## Study planner

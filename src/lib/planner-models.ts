@@ -82,3 +82,43 @@ export function placeSchedule(candidates: Candidate[], settings: PlannerSettings
   }
   return { placed, pending };
 }
+
+export type PlannerTask = { id: string; title_ar: string; subject_id: string | null; scheduled_date: string; scheduled_time: string; estimated_minutes: number; is_completed: boolean; planner_mode: string };
+export type CatalogSubject = { id: string; title_ar: string };
+// Shared by the signed-in server planner and the on-device guest planner so both fill days the same way.
+export function buildCandidates(settings: PlannerSettings, catalog: CatalogSubject[], tasks: PlannerTask[], today: string, newId: () => string): Candidate[] {
+  const valid = new Set(catalog.map(s => s.id));
+  const candidates: Candidate[] = tasks.filter(t => t.planner_mode === "smart" && !t.is_completed && t.subject_id && valid.has(t.subject_id)).map(t => ({ id: t.id, existingId: t.id, title: t.title_ar, subjectId: t.subject_id ?? "", minutes: t.estimated_minutes, earliest: t.scheduled_date > today ? t.scheduled_date : today }));
+  const upcoming = settings.exams.filter(e => e.date >= today).sort((a,b) => a.date.localeCompare(b.date));
+  for (const c of candidates) { const exam = upcoming.find(e => e.subjectId === c.subjectId && c.earliest < e.date); if (exam) c.deadline = exam.date; }
+  const weekSubjects = [...new Set(settings.school.flatMap(d => d.subjectIds))];
+  const manualTasks = tasks.filter(t => t.planner_mode !== "smart" || t.is_completed);
+  for (let i = 0; i < 7; i++) {
+    const date = format(addDays(parseISO(today), i), "yyyy-MM-dd");
+    const weekday = parseISO(date).getDay();
+    const available = settings.availability.find(d => d.day === weekday);
+    if (!available?.enabled) continue;
+    const examsAhead = upcoming.filter(e => e.date > date && e.date <= format(addDays(parseISO(date), 14), "yyyy-MM-dd"));
+    const todays = settings.school.find(d => d.day === weekday)?.subjectIds ?? [];
+    const rotated = weekSubjects.length ? [...weekSubjects.slice(i % weekSubjects.length), ...weekSubjects.slice(0, i % weekSubjects.length)] : [];
+    const chosen = [...new Set([...examsAhead.map(e => e.subjectId), ...todays, ...rotated])].slice(0, settings.subjectsPerDay);
+    if (!chosen.length) continue;
+    const reserved = manualTasks.filter(t => t.scheduled_date === date).reduce((sum, t) => sum + t.estimated_minutes + 10, 0);
+    const windowMinutes = toMinutes(available.end) - toMinutes(available.start) - reserved;
+    const weights = chosen.map(id => {
+      const base = difficultyWeight[subjectDifficulty(settings, id, catalog.find(s => s.id === id)?.title_ar ?? "")];
+      return examsAhead.some(e => e.subjectId === id) ? base + 1 : base;
+    });
+    const minutes = allocateDailyMinutes(windowMinutes, weights);
+    chosen.forEach((id, index) => {
+      const length = minutes[index];
+      if (!length) return;
+      const exam = examsAhead.find(e => e.subjectId === id);
+      const name = catalog.find(s => s.id === id)?.title_ar ?? "المادة";
+      const title = exam ? `مراجعة اختبار ${name} ${exam.topic} — ${date}`.replace(/\s+/g, " ") : `مراجعة ${name} — ${date}`;
+      if (tasks.some(t => t.title_ar === title) || candidates.some(c => c.title === title)) return;
+      candidates.push({ id: newId(), title, subjectId: id, minutes: length, earliest: date, ...(exam ? { deadline: exam.date } : {}) });
+    });
+  }
+  return candidates;
+}
