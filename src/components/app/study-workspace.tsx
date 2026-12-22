@@ -62,6 +62,11 @@ import {
   type StudyThread,
 } from "@/lib/study-threads";
 import { PdfViewer, type ReaderFile } from "./pdf-viewer";
+import { AutomationQuiz } from "./automation-quiz";
+
+// A typed request to create a test opens the interactive quiz; ministerial solving stays in chat.
+const QUIZ_REQUEST = /اختبرني|(?:[أاإ]نش[ئى]|اعمل|سو[ّ]?[يى]|جه[ّ]?ز|[أا]عطني|[أا]ريد|ابد[أا]|اصنع|ضع)[^.؟\n]{0,40}اختبار/;
+
 
 function Choice({
   label,
@@ -480,15 +485,21 @@ function StudyChat({
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [quizOpen, setQuizOpen] = useState(false);
   const answer = useServerFn(answerStudyQuestion);
   const pending = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     textarea.current?.focus({ preventScroll: true });
   }, []);
-  async function send(input: string) {
+  async function send(input: string, inChat = false) {
     const prompt = input.trim();
     if (!prompt || pending.current || blocked || !validContext) return;
+    if (!inChat && QUIZ_REQUEST.test(prompt) && !/وزاري/.test(prompt)) {
+      setText("");
+      setQuizOpen(true);
+      return;
+    }
     const next = [...thread.messages, makeStudyMessage("user", prompt)];
     if (!onSave(thread.id, next)) return;
     pending.current = true;
@@ -516,6 +527,16 @@ function StudyChat({
       setLoading(false);
       textarea.current?.focus({ preventScroll: true });
     }
+  }
+  if (quizOpen) {
+    return (
+      <AutomationQuiz
+        context={thread.context}
+        topic={thread.context.topic.trim() || thread.title}
+        onClose={() => setQuizOpen(false)}
+        onChatQuiz={() => { setQuizOpen(false); void send("اختبرني في هذا الدرس", true); }}
+      />
+    );
   }
   return (
     <div className="min-w-0 space-y-3">
@@ -586,6 +607,9 @@ function StudyChat({
         <ConversationScrollButton aria-label="آخر رسالة" title="آخر رسالة" />
       </Conversation>
       <div className="flex gap-2 overflow-x-auto pb-1" aria-label="أوامر المذاكرة">
+        <Button size="sm" className="shrink-0" disabled={loading || blocked || !validContext} onClick={() => setQuizOpen(true)}>
+          اختبار أتمتة
+        </Button>
         {STUDY_ACTIONS.map((action) => (
           <Button
             key={action.id}

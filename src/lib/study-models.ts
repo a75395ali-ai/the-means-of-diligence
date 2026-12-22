@@ -235,3 +235,66 @@ export function stripLatex(text: string): string {
     .replace(/\\[;,:!]|\\quad|\\qquad/g, " ")
     .replace(/[ \t]{2,}/g, " ");
 }
+
+// ---- اختبار الأتمتة التفاعلي (أسئلة مولدة للتدريب، ليست نماذج وزارية) ----
+export const QUIZ_SIZES = [20, 30, 40, 50] as const;
+export const QUIZ_BATCH = 10;
+/** Essay follow-up activity grows with the quiz: 5 to 10 questions. */
+export function essayCountFor(size: number) {
+  return Math.min(10, Math.max(5, Math.round(size / 5) + 1));
+}
+
+export const quizBatchRequestSchema = z.object({
+  context: studyContextSchema.extend({ unit: z.string().max(150).default("") }),
+  kind: z.enum(["choice", "essay"]),
+  count: z.number().int().min(1).max(QUIZ_BATCH),
+  batch: z.number().int().min(0).max(20),
+  avoid: z.array(z.string().max(300)).max(60).default([]),
+});
+
+const quizText = z.string().trim().min(1).max(600);
+export const choiceQuestionSchema = z.object({
+  q: quizText,
+  options: z.array(quizText).length(4),
+  answer: z.number().int().min(0).max(3),
+  why: z.string().trim().min(1).max(1200),
+  topic: z.string().trim().max(120).default(""),
+}).refine((item) => new Set(item.options).size === 4);
+export type ChoiceQuestion = z.infer<typeof choiceQuestionSchema>;
+export const essayQuestionSchema = z.object({ q: quizText, answer: z.string().trim().min(1).max(1500) });
+export type EssayQuestion = z.infer<typeof essayQuestionSchema>;
+
+export function quizKey(text: string) {
+  return text.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640\s\p{P}]/gu, "").slice(0, 120);
+}
+
+/** Model output is untrusted: keep only well-formed, non-repeated questions. */
+export function parseQuizItems<T extends { q: string }>(raw: string, schema: z.ZodType<T>, avoid: readonly string[] = []): T[] {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw.slice(start, end + 1)); } catch { return []; }
+  const list = (parsed as { questions?: unknown } | null)?.questions;
+  if (!Array.isArray(list)) return [];
+  const seen = new Set(avoid.map(quizKey));
+  const items: T[] = [];
+  for (const entry of list) {
+    const item = schema.safeParse(entry);
+    if (!item.success) continue;
+    const key = quizKey(item.data.q);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    items.push(item.data);
+  }
+  return items;
+}
+
+/** Unanswered questions count as wrong; success starts at 50٪. */
+export function gradeChoiceQuiz(questions: readonly ChoiceQuestion[], answers: readonly (number | undefined)[]) {
+  const wrong = questions.filter((question, index) => answers[index] !== question.answer);
+  const score = questions.length - wrong.length;
+  const percent = questions.length ? Math.round((score / questions.length) * 100) : 0;
+  const review = [...new Set(wrong.map((question) => question.topic).filter(Boolean))].slice(0, 8);
+  return { score, total: questions.length, percent, passed: percent >= 50, review };
+}
