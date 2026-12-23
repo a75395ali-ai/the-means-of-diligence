@@ -59,13 +59,19 @@ ${shape}`;
     if (!reply.text) return { error: studyModelError(reply.status), rateLimited: reply.status === 429 };
     const source = pages.length ? "curriculum" as const : "general" as const;
     if (data.kind === "essay") {
-      const essays = parseQuizItems(reply.text, essayQuestionSchema, data.avoid).slice(0, QUIZ_BATCH)
+      const essays = parseQuizItems(reply.text, essayQuestionSchema, data.avoid).slice(0, data.count)
         .map((item) => ({ q: clean(item.q), answer: clean(item.answer) }));
-      return essays.length ? { essays, choices: [] as ChoiceQuestion[], source } : { error: "تعذر تجهيز الأسئلة المقالية الآن.", rateLimited: false };
+      return essays.length === data.count ? { essays, choices: [] as ChoiceQuestion[], source } : { error: "تعذر تجهيز الأسئلة المقالية الآن.", rateLimited: false };
     }
     const choices = parseQuizItems(reply.text, choiceQuestionSchema, data.avoid).slice(0, data.count).map((item) => {
       // Shuffle so the correct choice is not biased toward one position.
-      const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+      const order = [0, 1, 2, 3];
+      for (let i = 3; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const value = order[i] ?? i;
+        order[i] = order[j] ?? j;
+        order[j] = value;
+      }
       return {
         q: clean(item.q),
         options: order.map((index) => clean(item.options[index] ?? "")),

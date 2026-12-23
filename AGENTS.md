@@ -49,3 +49,5 @@ use the editor.
 - Ministerial exam PDFs are untexted scans: ministerial mode solves questions the student types verbatim and never claims to know exam text.
 - Learning memory lives in owner-only `study_memory` rows; the browser reads the signed-in student's own record and sends it as bounded untrusted `memory` text, and saves `[[ذاكرة {...}]]` updates parsed by the server, so the unauthenticated answer function never reads private data.
 - Smart planner fills each day with up to the student's chosen subject count and splits the whole free window by subject difficulty (allocateDailyMinutes in planner-models.ts); new settings fields have zod defaults so older saved settings still parse.
+
+- Share free-tier study provider calls through study-ai.server.ts; quiz generation validates public catalog context and structured output in bounded batches, while client grading remains explicitly estimated training. This keeps existing providers and prevents oversized responses.

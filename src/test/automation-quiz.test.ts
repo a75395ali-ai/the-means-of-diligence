@@ -17,6 +17,11 @@ describe("اختبار الأتمتة التفاعلي", () => {
     expect(result).toMatchObject({ score: 2, total: 4, percent: 50, passed: true, review: ["السرعة", "التسارع"] });
     expect(gradeChoiceQuiz(questions, [0]).passed).toBe(false);
   });
+  it("يسجل اختيار كل سؤال في الاختبار الكامل ويحسبه دون التقريب إلى عدد آخر", () => {
+    const questions = Array.from({ length: 50 }, (_, i) => question(`س${i + 1}`, i % 4));
+    const answers = questions.map((item, i) => i < 38 ? item.answer : (item.answer + 1) % 4);
+    expect(gradeChoiceQuiz(questions, answers)).toMatchObject({ score: 38, total: 50, percent: 76, passed: true });
+  });
   it("يرفض الأسئلة الناقصة والمكررة من رد النموذج", () => {
     const raw = `نص زائد ${JSON.stringify({ questions: [
       question("ما وحدة القوة؟", 1),

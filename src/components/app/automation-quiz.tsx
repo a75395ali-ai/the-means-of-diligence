@@ -11,12 +11,15 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type QuizContext = StudyContext & { unit: string };
 
-export function AutomationQuiz({ context, topic, onClose, onChatQuiz }: {
+export function AutomationQuiz({ context: initialContext, topic: initialTopic, onClose, onChatQuiz }: {
   context: QuizContext;
   topic: string;
   onClose: () => void;
   onChatQuiz: () => void;
 }) {
+  // Freeze the scope for this test even if the student edits the page selectors.
+  const [context] = useState(initialContext);
+  const [topic] = useState(initialTopic);
   const generate = useServerFn(generateQuizBatch);
   const [stage, setStage] = useState<"setup" | "running" | "result">("setup");
   const [size, setSize] = useState<number>(QUIZ_SIZES[0]);
@@ -29,6 +32,7 @@ export function AutomationQuiz({ context, topic, onClose, onChatQuiz }: {
   const [essayState, setEssayState] = useState<"idle" | "loading" | "failed">("idle");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState(false);
+  const [general, setGeneral] = useState(false);
   const run = useRef(0);
   const list = useRef<ChoiceQuestion[]>([]);
   useEffect(() => () => { run.current += 1; }, []);
@@ -56,6 +60,7 @@ export function AutomationQuiz({ context, topic, onClose, onChatQuiz }: {
         } });
         if (id !== run.current) return;
         if (result.choices?.length) {
+          if (result.source === "general") setGeneral(true);
           list.current = [...list.current, ...result.choices].slice(0, target);
           setQuestions(list.current);
           batch += 1;
@@ -99,6 +104,7 @@ export function AutomationQuiz({ context, topic, onClose, onChatQuiz }: {
     setEssays([]);
     setOpen({});
     setSaved(false);
+    setGeneral(false);
     setStage("running");
     void loadQuestions(size);
   }
@@ -166,6 +172,9 @@ export function AutomationQuiz({ context, topic, onClose, onChatQuiz }: {
     return (
       <div className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4">
         {header}
+        <p className="text-xs leading-6 text-muted-foreground">
+          تدريب مولّد غير رسمي · {general ? "أسئلة عامة، لم يُعثر على صفحات كتاب مطابقة لبعضها." : "أسئلة مولدة بالاستعانة بصفحات الكتاب عند توفرها، وقد تحتاج مراجعة علمية."}
+        </p>
         <div className="space-y-1">
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>السؤال {Math.min(index + 1, size)} من {size}</span>
@@ -236,6 +245,7 @@ export function AutomationQuiz({ context, topic, onClose, onChatQuiz }: {
         <p className="text-sm font-semibold">{result.percent}٪ · {result.passed ? "ناجح، أحسنت" : "تحتاج مراجعة، لا تيأس"}</p>
         {saved && <p className="mt-1 text-xs">حُفظت النتيجة في إنجازاتي.</p>}
       </div>
+      <p className="text-xs leading-6 text-muted-foreground">لا يظهر التعليل إلا بالضغط على زره. {general ? "تضمن الاختبار أسئلة عامة دون صفحات كتاب مطابقة." : "الأسئلة تدريب مولّد وليست أسئلة وزارية رسمية."}</p>
       {!!result.review.length && (
         <p className="text-sm leading-7"><span className="font-bold">راجع:</span> {result.review.join("، ")}</p>
       )}
