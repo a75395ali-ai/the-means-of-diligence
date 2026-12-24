@@ -4,10 +4,10 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Lightbulb, ListChecks, X, XCir
 import { Button } from "@/components/ui/button";
 import { generateQuizBatch } from "@/lib/study-quiz.functions";
 import { saveQuizResult } from "@/lib/quiz-results";
+import { deliverQuizBatch } from "@/lib/quiz-delivery";
 import { QUIZ_BATCH, QUIZ_SIZES, essayCountFor, gradeChoiceQuiz, type ChoiceQuestion, type EssayQuestion, type StudyContext } from "@/lib/study-models";
 
 const LETTERS = ["أ", "ب", "ج", "د"];
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type QuizContext = StudyContext & { unit: string };
 
@@ -28,6 +28,8 @@ export function AutomationQuiz({ context: initialContext, topic: initialTopic, o
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [deliveryStatus, setDeliveryStatus] = useState("");
+  const [essayError, setEssayError] = useState("");
   const [essays, setEssays] = useState<EssayQuestion[]>([]);
   const [essayState, setEssayState] = useState<"idle" | "loading" | "failed">("idle");
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -35,6 +37,7 @@ export function AutomationQuiz({ context: initialContext, topic: initialTopic, o
   const [general, setGeneral] = useState(false);
   const run = useRef(0);
   const list = useRef<ChoiceQuestion[]>([]);
+  const lastCompleted = useRef<number | null>(null);
   useEffect(() => () => { run.current += 1; }, []);
 
   const base = {
@@ -47,53 +50,63 @@ export function AutomationQuiz({ context: initialContext, topic: initialTopic, o
     const id = ++run.current;
     setLoading(true);
     setLoadError("");
-    let failures = 0;
     let batch = Math.floor(list.current.length / QUIZ_BATCH);
-    while (list.current.length < target && failures < 3) {
-      let message = "تعذر تجهيز الأسئلة. تحقق من اتصالك.";
-      let limited = false;
+    while (list.current.length < target) {
       try {
-        const result = await generate({ data: {
+        const result = await deliverQuizBatch(() => generate({ data: {
           context: base, kind: "choice", batch,
           count: Math.min(QUIZ_BATCH, target - list.current.length),
           avoid: list.current.slice(-60).map((item) => item.q.slice(0, 300)),
-        } });
+        } }), {
+          clock: lastCompleted, active: () => id === run.current,
+          status: (message) => { if (id === run.current) setDeliveryStatus(message); },
+          failure: (reply) => reply.choices?.length ? null : {
+            message: reply.error ?? "تعذر تجهيز الأسئلة الآن.",
+            rateLimited: !!reply.rateLimited, retryAfterMs: reply.retryAfterMs ?? 0,
+          },
+        });
         if (id !== run.current) return;
         if (result.choices?.length) {
           if (result.source === "general") setGeneral(true);
           list.current = [...list.current, ...result.choices].slice(0, target);
           setQuestions(list.current);
           batch += 1;
-          failures = 0;
           continue;
         }
-        message = result.error ?? message;
-        limited = !!result.rateLimited;
-      } catch {
+      } catch (error) {
         if (id !== run.current) return;
+        setLoadError(error instanceof Error ? error.message : "تعذر تجهيز الأسئلة الآن.");
+        break;
       }
-      failures += 1;
-      setLoadError(message);
-      if (failures < 3) await wait(limited ? 15000 : 3000);
-      if (id !== run.current) return;
     }
+    if (id !== run.current) return;
     setLoading(false);
+    setDeliveryStatus("");
     if (list.current.length >= target) setLoadError("");
   }
 
   async function loadEssays(avoid: string[]) {
     const id = run.current;
     setEssayState("loading");
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const result = await generate({ data: { context: base, kind: "essay", batch: attempt, count: essayCountFor(size), avoid: avoid.slice(-30) } });
-        if (id !== run.current) return;
-        if (result.essays?.length) { setEssays(result.essays); setEssayState("idle"); return; }
-      } catch { /* retried below */ }
-      await wait(5000);
+    setEssayError("");
+    try {
+      const result = await deliverQuizBatch(() => generate({ data: { context: base, kind: "essay", batch: 0, count: essayCountFor(size), avoid: avoid.slice(-30) } }), {
+        clock: lastCompleted, active: () => id === run.current,
+        status: (message) => { if (id === run.current) setDeliveryStatus(message); },
+        failure: (reply) => reply.essays?.length ? null : {
+          message: reply.error ?? "تعذر تجهيز الأسئلة المقالية الآن.",
+          rateLimited: !!reply.rateLimited, retryAfterMs: reply.retryAfterMs ?? 0,
+        },
+      });
       if (id !== run.current) return;
+      setEssays(result.essays ?? []);
+      setEssayState("idle");
+    } catch (error) {
+      if (id !== run.current) return;
+      setEssayError(error instanceof Error ? error.message : "تعذر تجهيز الأسئلة المقالية الآن.");
+      setEssayState("failed");
     }
-    setEssayState("failed");
+    if (id === run.current) setDeliveryStatus("");
   }
 
   function start() {
@@ -204,11 +217,11 @@ export function AutomationQuiz({ context: initialContext, topic: initialTopic, o
           </div>
         ) : (
           <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-            {stopped ? "توقف تجهيز الأسئلة." : "جارٍ تجهيز الأسئلة…"}
+            {stopped ? "توقف تجهيز الأسئلة." : deliveryStatus || "جارٍ تجهيز الأسئلة…"}
           </p>
         )}
         {loading && current && questions.length < size && (
-          <p role="status" className="text-xs text-muted-foreground">جاهز {questions.length} من {size} سؤالاً، وبقية الأسئلة تُجهَّز أثناء حلّك…</p>
+          <p role="status" className="text-xs text-muted-foreground">جاهز {questions.length} من {size} سؤالاً. {deliveryStatus}</p>
         )}
         {stopped && (
           <div role="alert" className="space-y-2 border border-destructive p-3 text-sm text-destructive">
@@ -276,10 +289,10 @@ export function AutomationQuiz({ context: initialContext, topic: initialTopic, o
       </ol>
       <section className="space-y-3 border-t border-border pt-4" aria-label="نشاط مقالي">
         <h3 className="text-sm font-bold">نشاط لك بعد الاختبار: أسئلة مقالية</h3>
-        {essayState === "loading" && <p role="status" className="text-sm text-muted-foreground">جارٍ تجهيز الأسئلة المقالية…</p>}
+        {essayState === "loading" && <p role="status" className="text-sm text-muted-foreground">الأسئلة المقالية: {deliveryStatus || "جارٍ التجهيز…"}</p>}
         {essayState === "failed" && (
           <div className="space-y-2 text-sm text-destructive">
-            <p>تعذر تجهيز الأسئلة المقالية الآن.</p>
+            <p>{essayError || "تعذر تجهيز الأسئلة المقالية الآن."}</p>
             <Button variant="outline" size="sm" onClick={() => { void loadEssays(questions.map((item) => item.q.slice(0, 300))); }}>إعادة المحاولة</Button>
           </div>
         )}

@@ -56,7 +56,7 @@ ${shape}`;
     ];
     const reply = await callStudyModel(messages, 4500);
     if (!reply.configured) return { error: "المساعد غير مهيأ بعد؛ يلزم مفتاح التشغيل من صاحب المنصة.", rateLimited: false };
-    if (!reply.text) return { error: studyModelError(reply.status), rateLimited: reply.status === 429 };
+    if (!reply.text) return { error: studyModelError(reply.status), rateLimited: reply.status === 429, retryAfterMs: reply.retryAfterMs ?? 0 };
     const source = pages.length ? "curriculum" as const : "general" as const;
     if (data.kind === "essay") {
       const essays = parseQuizItems(reply.text, essayQuestionSchema, data.avoid).slice(0, data.count)
