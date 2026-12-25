@@ -74,8 +74,19 @@ describe("تنظيم إرسال دفعات الاختبار", () => {
     vi.stubEnv("GROQ_API_KEY", "test-only");
     vi.stubEnv("GEMINI_API_KEY", "test-only");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("", { status: 429, headers: { "Retry-After": "25" } })).mockResolvedValueOnce(new Response("", { status: 429 })).mockResolvedValueOnce(new Response("", { status: 503 })));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("", { status: 429, headers: { "Retry-After": "25" } }))
+      .mockResolvedValueOnce(new Response("", { status: 429 }))
+      .mockResolvedValueOnce(new Response("", { status: 429 }))
+      .mockResolvedValueOnce(new Response("", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
     expect(await callStudyModel([], 100)).toMatchObject({ status: 429, retryAfterMs: 25000 });
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).model)).toEqual([
+      "openai/gpt-oss-120b",
+      "qwen/qwen3.8-27b",
+      "openai/gpt-oss-20b",
+      "gemini-flash-latest",
+    ]);
   });
   it("يلغي الطلب المتعثر بعد عشرين ثانية بدلاً من الانتظار المفتوح", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-only");
@@ -86,8 +97,8 @@ describe("تنظيم إرسال دفعات الاختبار", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     const pending = callStudyModel([], 100);
-    await vi.advanceTimersByTimeAsync(40000);
+    await vi.advanceTimersByTimeAsync(60000);
     expect(await pending).not.toHaveProperty("text");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

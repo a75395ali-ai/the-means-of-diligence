@@ -17,6 +17,7 @@ export async function callStudyModel(messages: ChatMessage[], maxTokens: number)
     ...(groqKey ? [
       { url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "openai/gpt-oss-120b", extra: { reasoning_effort: "low" } },
       { url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "qwen/qwen3.8-27b", extra: { reasoning_format: "hidden" } },
+      { url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "openai/gpt-oss-20b", extra: { reasoning_effort: "low" } },
     ] : []),
     ...(geminiKey ? [
       { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: geminiKey, model: "gemini-flash-latest", extra: { reasoning_effort: "low" } },
