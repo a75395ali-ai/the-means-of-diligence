@@ -166,6 +166,46 @@ export const curriculumCitationSchema = z.object({
 });
 export type CurriculumCitation = z.infer<typeof curriculumCitationSchema>;
 
+const latinDigits = (value: string) => value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+const SOURCE_REFERENCE = /([(\[（]\s*)?المصدر(?:ين|ان)?\s*(?:رقم\s*)?([0-9٠-٩]{1,2}(?:\s*(?:،|,|و)\s*[0-9٠-٩]{1,2})*)(\s*[)\]）])?/g;
+const PAGE_MENTION = /([(\[（]\s*)?(?:ال)?صفح(?:ة|ه|تي|تين|ات)\s*(?:رقم\s*)?([0-9٠-٩]{1,4})(\s*[)\]）])?/g;
+const REFERENCES_HEADING = /المراجع من الكتاب/;
+
+/** Whole numbers a trusted text mentions, so page numbers the student or the book wrote are kept. */
+export function numbersIn(text: string): number[] {
+  return (latinDigits(text).match(/\d+/g) ?? []).map(Number);
+}
+
+/**
+ * Keeps only the retrieved pages the answer actually cites as (المصدر N), renumbers them in order,
+ * deletes references to sources that were never retrieved, and deletes page numbers nothing vouches for.
+ * The model never decides which book or page is shown: those come from `sources` only.
+ */
+export function groundCitations(answer: string, sources: CurriculumCitation[], trustedNumbers: number[] = []) {
+  const lines = answer.split("\n");
+  const heading = lines.findIndex((line) => REFERENCES_HEADING.test(line));
+  if (heading >= 0) {
+    // The model's own reference list is dropped; the server writes the real one.
+    let end = heading + 1;
+    while (end < lines.length && (!(lines[end] ?? "").trim() || /^\s*(?:[-*•–]|[0-9٠-٩]+[.)-])|المصدر/.test(lines[end] ?? ""))) end++;
+    lines.splice(heading, end - heading);
+  }
+  const body = lines.join("\n");
+  const numbersOf = (list: string) => numbersIn(list).filter((n) => n >= 1 && n <= sources.length);
+  const used = [...new Set([...body.matchAll(SOURCE_REFERENCE)].flatMap((match) => numbersOf(match[2] ?? "")))].sort((a, b) => a - b);
+  const citations = used.flatMap((n) => sources[n - 1] ?? []);
+  const allowedPages = new Set([...citations.map((c) => c.page), ...trustedNumbers]);
+  const text = body
+    .replace(SOURCE_REFERENCE, (_all, open: string | undefined, list: string, close: string | undefined) => {
+      const kept = [...new Set(numbersOf(list))].map((n) => used.indexOf(n) + 1);
+      return kept.length ? `${open ?? ""}${kept.length > 1 ? "المصادر" : "المصدر"} ${kept.join(" و")}${close ?? ""}` : "";
+    })
+    .replace(PAGE_MENTION, (all, open: string | undefined, page: string, close: string | undefined) =>
+      allowedPages.has(Number(latinDigits(page))) ? all : open && close ? "" : `${open ?? ""}(رقم الصفحة غير موثّق)${close ?? ""}`)
+    .replace(/[ \t]+([.،؛:])/g, "$1").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return { text, citations };
+}
+
 // Graded quiz marker the model appends after scoring: [[نتيجة {"score":4,"total":5,"review":["..."],"kind":"lesson"}]]
 export const quizResultSchema = z.object({
   score: z.number().min(0),

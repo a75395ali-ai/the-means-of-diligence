@@ -378,7 +378,7 @@ export default function StudyWorkspace({ threadId }: { threadId?: string }) {
             {opening ? "جارٍ فتح الكتاب…" : "قراءة الكتاب"}
           </Button>
           <span className="text-xs text-muted-foreground">
-            تحديد الكتاب لا يعني استخراج نصه للمساعد.
+            تحديد الكتاب يحصر بحث المساعد في صفحاته.
           </span>
         </div>
       </section>
@@ -636,7 +636,7 @@ function StudyChat({
         />
         <PromptInputFooter className="justify-between">
           <span className="text-[10px] text-muted-foreground">
-            قد يخطئ المساعد؛ الإجابات ليست مقتبسة من الكتاب. يتطلب الإنترنت ورصيد تشغيل.
+            قد يخطئ المساعد؛ يستشهد بصفحات الكتاب عند وجودها فقط. يتطلب الإنترنت.
           </span>
           <PromptInputSubmit
             aria-label="إرسال"
