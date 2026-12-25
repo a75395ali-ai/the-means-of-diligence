@@ -636,7 +636,7 @@ function StudyChat({
         />
         <PromptInputFooter className="justify-between">
           <span className="text-[10px] text-muted-foreground">
-            قد يخطئ المساعد؛ راجع المصادر المذكورة. يتطلب الإنترنت وخدمة الذكاء الاصطناعي.
+            قد يخطئ المساعد؛ الإجابات ليست مقتبسة من الكتاب. يتطلب الإنترنت ورصيد تشغيل.
           </span>
           <PromptInputSubmit
             aria-label="إرسال"
